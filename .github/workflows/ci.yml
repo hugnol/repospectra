@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        # pnpm version is read from packageManager in package.json.
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: repospectra-dist
+          path: dist
+          retention-days: 3
+          if-no-files-found: error
+
+  runtime:
+    name: Runtime smoke (Node ${{ matrix.node }})
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: repospectra-dist
+          path: dist
+
+      - name: CLI version
+        run: node dist/cli.js --version
+
+      - name: Scan fixture
+        run: node dist/cli.js scan tests/fixtures/node-pnpm-monorepo --format json --stdout > "$RUNNER_TEMP/manifest.json"
+
+      - name: Validate manifest
+        run: node dist/cli.js validate "$RUNNER_TEMP/manifest.json"

@@ -1,0 +1,68 @@
+name: Bug report
+description: Report incorrect, unexpected, or crashing behavior in repospectra
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        > [!WARNING]
+        > Do not paste secrets, tokens, credentials, or raw `.env` values, and do not include
+        > unsanitized scanned-repository contents. Sanitize manifest output and logs before posting.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Version, OS, runtime, and the kind of repository being scanned.
+      value: |
+        - repospectra version (`node dist/cli.js --version`):
+        - OS:
+        - Node.js version (`node --version`):
+        - Repo type / ecosystems (e.g. node-pnpm monorepo, python-uv, go):
+        - Package manager / lockfile:
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps or minimal fixture
+      description: List the exact steps or describe the smallest repository layout that reproduces the issue.
+      placeholder: |
+        1. Create a fixture with ...
+        2. Run `node dist/cli.js scan <path> --format json --stdout`
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: command-output
+    attributes:
+      label: Command and output
+      description: The command you ran and relevant sanitized output (or error message).
+      render: shell
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have sanitized any manifest output, logs, and fixtures and removed secrets/raw `.env` values.
+          required: true
+        - label: I searched existing issues and did not find a duplicate.
+          required: false

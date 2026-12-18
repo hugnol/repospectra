@@ -1,5 +1,9 @@
 # repospectra
 
+[![CI](https://github.com/hugnol/repospectra/actions/workflows/ci.yml/badge.svg)](https://github.com/hugnol/repospectra/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js >=20](https://img.shields.io/badge/node-%3E%3D20-5FA04E.svg)](https://nodejs.org/)
+
 Standalone CLI that scans a repository and emits a deterministic manifest
 (`repospectra.json` + `repospectra.md`) describing the system for downstream
 indexing, search, and Q&A. The manifest is the product: `repospectra` does not
@@ -256,6 +260,11 @@ above shows the optional predefined identity and collection-scope fields.
 
 ## Contributing and testing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, PR expectations,
+and fixture/security rules. Please follow the
+[Code of Conduct](CODE_OF_CONDUCT.md) and report security issues privately per
+the [Security policy](SECURITY.md).
+
 ```bash
 pnpm install
 pnpm format      # biome check --write .
@@ -282,3 +291,11 @@ smoke-scan guidance.
 - [Detectors](docs/detectors.md)
 - [Testing](docs/testing.md)
 - [Decisions (ADRs)](docs/decisions/)
+- [Contributing](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE).

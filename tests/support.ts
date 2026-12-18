@@ -39,7 +39,13 @@ export function runCli(
 	return new Promise((resolve, reject) => {
 		const child = spawn(process.execPath, [cliPath, ...args], {
 			cwd: options.cwd ?? repoRoot,
-			env: { ...process.env, LC_ALL: "C" },
+			env: {
+				...process.env,
+				LC_ALL: "C",
+				// Fixture scans must not inherit this repository's git metadata
+				// (remote/HEAD), which varies across clones and breaks determinism.
+				GIT_CEILING_DIRECTORIES: fixturesDir,
+			},
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 

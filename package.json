@@ -2,6 +2,24 @@
 	"name": "repospectra",
 	"version": "0.1.0",
 	"description": "Standalone CLI that emits a deterministic manifest describing a repository's system.",
+	"keywords": [
+		"cli",
+		"static-analysis",
+		"manifest",
+		"repository-analysis",
+		"codebase-indexing",
+		"architecture",
+		"documentation"
+	],
+	"homepage": "https://github.com/hugnol/repospectra#readme",
+	"bugs": {
+		"url": "https://github.com/hugnol/repospectra/issues"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hugnol/repospectra.git"
+	},
+	"author": "Hugo Nolte <hugonolte@hotmail.se>",
 	"type": "module",
 	"license": "MIT",
 	"engines": {
