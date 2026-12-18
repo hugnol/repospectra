@@ -5,14 +5,14 @@
     "version": "0.1.0"
   },
   "repository": {
-    "name": "node-home-tracker",
+    "name": "node-full-monorepo",
     "root": ".",
     "vcs": null
   },
   "system": {
-    "id": "@fixture/home-tracker",
-    "name": "@fixture/home-tracker",
-    "description": "Home Tracker is a self-hosted household inventory app for tracking supplies, chores, and warranties. Contact <email> or see ~/private/notes. Token: [REDACTED] and API_KEY=[REDACTED]",
+    "id": "@fixture/example-monorepo",
+    "name": "@fixture/example-monorepo",
+    "description": "Example Monorepo is a sample application for tracking example records. Contact <email> or see ~/private/notes. Token: [REDACTED] and API_KEY=[REDACTED]",
     "languages": [
       {
         "name": "sql",
@@ -51,7 +51,7 @@
   "components": [
     {
       "id": ".",
-      "name": "@fixture/home-tracker",
+      "name": "@fixture/example-monorepo",
       "path": ".",
       "kind": "workspace-root",
       "ecosystem": "node",

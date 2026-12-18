@@ -1,10 +1,10 @@
-# @fixture/home-tracker
+# @fixture/example-monorepo
 
 ## System
 
-- **ID:** `@fixture/home-tracker`
-- **Description:** Home Tracker is a self-hosted household inventory app for tracking supplies, chores, and warranties. Contact <email> or see ~/private/notes. Token: [REDACTED] and API_KEY=[REDACTED]
-- **Repository:** `node-home-tracker` (root `.`)
+- **ID:** `@fixture/example-monorepo`
+- **Description:** Example Monorepo is a sample application for tracking example records. Contact <email> or see ~/private/notes. Token: [REDACTED] and API_KEY=[REDACTED]
+- **Repository:** `node-full-monorepo` (root `.`)
 - **Components:** 3
 - **Languages:** `sql` (1 files), `typescript` (4 files)
 - **Package managers:** `pnpm@9.15.0`
@@ -12,7 +12,7 @@
 - **Frameworks:** `hono` (^5.0.0), `vitest` (^3.0.0)
 - **Databases:** `sqlite` (orm `drizzle`)
 
-## Component: @fixture/home-tracker (`.`)
+## Component: @fixture/example-monorepo (`.`)
 
 - **Kind:** `workspace-root`
 - **Ecosystem:** `node`

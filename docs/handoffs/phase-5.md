@@ -6,7 +6,7 @@ Summary: Completed the Phase 5 documentation, golden manifest test, and
 read-only real-world smoke scan. Replaced all documentation placeholders with
 accurate docs matching the implemented CLI/schema/detectors/config behavior,
 expanded the four ADRs, added a full-pipeline golden JSON/Markdown test for the
-`node-home-tracker` fixture, and smoke-scanned `/home/hugnol/Projects/home-tracker`
+`node-full-monorepo` fixture, and smoke-scanned a local Node monorepo repository
 without writing to it. One small redaction bug found by the smoke scan
 (`auth:generate` falsely redacted as a sensitive assignment) was fixed with a
 regression test. No commits or pushes were made.
@@ -14,10 +14,10 @@ regression test. No commits or pushes were made.
 Files added:
 
 - `tests/golden.test.ts` — deterministic full-pipeline golden test for
-  `node-home-tracker` (JSON + Markdown, repeatability, validation, byte-exact
+  `node-full-monorepo` (JSON + Markdown, repeatability, validation, byte-exact
   comparison).
-- `tests/golden/node-home-tracker/manifest.json` — expected canonical JSON.
-- `tests/golden/node-home-tracker/manifest.md` — expected Markdown.
+- `tests/golden/node-full-monorepo/manifest.json` — expected canonical JSON.
+- `tests/golden/node-full-monorepo/manifest.md` — expected Markdown.
 - `docs/handoffs/phase-5.md` — this handoff.
 
 Files changed:
@@ -88,7 +88,7 @@ Key documentation decisions:
 
 Golden test details:
 
-- Fixture: `node-home-tracker` (chosen for full-fidelity coverage: docs,
+- Fixture: `node-full-monorepo` (chosen for full-fidelity coverage: docs,
   redaction, routes, env names, lockfile resolution, tables, denied sentinels;
   no existing inline golden Markdown conflict with `node-pnpm-monorepo` in
   `tests/markdown.test.ts`).
@@ -100,7 +100,7 @@ Golden test details:
 - It renders JSON and Markdown twice each, asserts byte-identical repeated
   output, trailing newline, no absolute fixture path, validates parsed JSON with
   `validateManifest`, and compares both outputs byte-for-byte to
-  `tests/golden/node-home-tracker/manifest.{json,md}`. Golden files contain no
+  `tests/golden/node-full-monorepo/manifest.{json,md}`. Golden files contain no
   sentinel values or absolute paths.
 - Update procedure (also in `docs/testing.md`):
   `UPDATE_GOLDEN=1 node --test tests/golden.test.ts`, then run
@@ -109,9 +109,9 @@ Golden test details:
 - Existing inline `tests/markdown.test.ts` golden for `node-pnpm-monorepo` was
   left intact and still passes.
 
-Real-world smoke findings (`/home/hugnol/Projects/home-tracker`, read-only):
+Real-world smoke findings (local Node monorepo, read-only):
 
-- `node dist/cli.js scan /home/hugnol/Projects/home-tracker --format json
+- `node dist/cli.js scan <local-node-repo> --format json
   --stdout` exited `0`, produced valid `schemaVersion 1` output (31,255 bytes),
   and `validate` exited `0`. `--strict` exited `0` and validated; Markdown
   output exited `0` (6,784 bytes). Repeated JSON scans were deterministic.
@@ -121,7 +121,7 @@ Real-world smoke findings (`/home/hugnol/Projects/home-tracker`, read-only):
   (`maxFileBytes` 262,144); lockfile-resolved versions were therefore omitted
   and declared versions remain. Not a crash or config error. Raising
   `--max-file-bytes` for a one-off scan can enable lockfile resolution.
-- No files were written to home-tracker: `repospectra.json`, `repospectra.md`,
+- No files were written to the scanned repository: `repospectra.json`, `repospectra.md`,
   and `repospectra.config.json` are absent; all scan output stayed under
   `/tmp/opencode` and was cleaned up afterwards.
 - Output summary: 7 components (`.`, `apps/server`, `apps/web`, `packages/auth`,
@@ -154,7 +154,7 @@ Verification (final, after all changes):
 - `pnpm build` — passed: `dist/cli.js` 337.54 kB (gzip 78.28 kB), executable.
 - Built-CLI smoke under `/tmp/opencode` (cleaned up): JSON scan/validate,
   `--strict` scan/validate, Markdown scan, deterministic repeated JSON,
-  no generated files in repo/fixtures or home-tracker, no absolute path leak.
+  no generated files in repo/fixtures or the scanned repository, no absolute path leak.
 
 Known limitations / follow-ups:
 

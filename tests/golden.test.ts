@@ -16,7 +16,7 @@ import { fixturesDir, repoRoot } from "./support.ts";
 
 // Golden manifests are exact renderer output (2-space JSON, canonical Markdown);
 // they are excluded from Biome formatting so snapshots stay byte-stable.
-const FIXTURE = "node-home-tracker";
+const FIXTURE = "node-full-monorepo";
 const GENERATOR = { name: "repospectra", version: "0.1.0" };
 const GOLDEN_DIR = path.join(repoRoot, "tests", "golden", FIXTURE);
 const GOLDEN_JSON = path.join(GOLDEN_DIR, "manifest.json");

@@ -84,8 +84,8 @@ pnpm build       # tsdown -> dist/cli.js
 ## Fixtures, golden files, and secret-handling rules
 
 Fixtures live under `tests/fixtures/` and intentionally look like small sample
-projects. Golden snapshots for `node-home-tracker` live under
-`tests/golden/node-home-tracker/`.
+projects. Golden snapshots for `node-full-monorepo` live under
+`tests/golden/node-full-monorepo/`.
 
 ### Security rules for test data
 
@@ -115,7 +115,7 @@ UPDATE_GOLDEN=1 node --test tests/golden.test.ts
 node --test tests/golden.test.ts
 ```
 
-Then review the diff in `tests/golden/node-home-tracker/manifest.json` and
+Then review the diff in `tests/golden/node-full-monorepo/manifest.json` and
 `manifest.md` for correctness: no leaked values or sentinels, no absolute paths,
 and stable ordering. Never hand-edit golden bytes; let the renderer regenerate
 them. `tests/golden/**` is excluded from Biome formatting so exact bytes remain

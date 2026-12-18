@@ -40,7 +40,7 @@ Initial release.
 - Test suite covering config, file indexing, Git metadata, builder, detectors,
   Helm, renderers, validation, CLI behavior, and security, plus fixtures for
   each supported ecosystem and golden snapshots under
-  `tests/golden/node-home-tracker/` regenerated with `UPDATE_GOLDEN=1 node --test tests/golden.test.ts`.
+  `tests/golden/node-full-monorepo/` regenerated with `UPDATE_GOLDEN=1 node --test tests/golden.test.ts`.
 - Repository documentation and contributor conventions, including
   `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, and
   `.gitattributes`.

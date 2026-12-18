@@ -92,19 +92,18 @@ issues to stderr and exits `2`.
 
 ## Configuration
 
-The default config file is `repospectra.config.json` in the scan root. The
-schema is strict: unknown keys, unknown formats, unknown detector names, invalid
-glob patterns, and output paths that escape the scan root are fatal (exit `2`).
-A full configuration example (all sections are optional; `repospectra init`
-writes a minimal version containing the default output, detectors, `ignore`,
-and limits, and omitting `system` and `include`):
+`repospectra` reads an optional, strict-JSON config from
+`<scan-root>/repospectra.config.json` (or `--config <file>`). Unknown keys,
+unknown formats/detector names, invalid globs, and output paths escaping the
+scan root fail with exit `2`. All sections are optional; `repospectra init`
+writes a minimal config with default output, detectors, `ignore`, and limits.
 
 ```json
 {
 	"system": {
-		"id": "home-tracker",
-		"name": "Home Tracker",
-		"description": "Self-hosted household inventory app."
+		"id": "example-id",
+		"name": "Example ID",
+		"description": "Example system description."
 	},
 	"output": {
 		"dir": ".",
@@ -130,43 +129,21 @@ and limits, and omitting `system` and `include`):
 }
 ```
 
-All config sections are optional and default as shown; `system` and `include`
-are omitted by `init` defaults (`include` omitted means all paths). The example
-above shows the optional predefined identity and collection-scope fields.
+| Field                 | Default                              | Purpose                                                                                                       |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `system.id`           | Git remote → package name → dir name | Predefined system identifier.                                                                                 |
+| `system.name`         | Package name → dir name              | Predefined display name.                                                                                      |
+| `system.description`  | Root README paragraph → `null`       | Predefined summary; redacted and capped at 280 chars.                                                         |
+| `output.dir`          | `.`                                  | Output directory relative to the scan root.                                                                   |
+| `output.files`        | JSON + Markdown defaults             | Ordered `{ format, path }` output targets.                                                                    |
+| `detectors.*`         | all `true`                           | Ecosystem (`node`, `java`, `python`, `go`, `rust`) and shared (`routes`, `database`, `config`, `docs`) flags. |
+| `include`             | `[]` (all paths)                     | Optional POSIX-glob allowlist; no `!` negation.                                                               |
+| `ignore`              | `[]`                                 | Ordered exclusion globs; wins over `include`; `!` re-includes.                                                |
+| `limits.maxFiles`     | `20000`                              | Fatal if exceeded after filtering (exit `1`).                                                                 |
+| `limits.maxFileBytes` | `1048576`                            | Per-file read cap; optional files skip with warning.                                                          |
 
-- `system`: optional predefined identity. User-supplied values win over derived
-  values:
-  - `id`: config `system.id` → normalized git remote (`github.com/owner/repo`) →
-    root package name → scan directory name.
-  - `name`: config `system.name` → root package name → scan directory name.
-  - `description`: config `system.description` → first meaningful paragraph of
-    the root README → `null`. Descriptions are redacted and capped at 280
-    characters (with an ellipsis on truncation).
-- `output`: `dir` (default `.`) and `files` (default JSON `repospectra.json` plus
-  Markdown `repospectra.md`). Paths are relative to the scan root (config output
-  paths are prefixed by `output.dir`); absolute paths and `..` escapes are
-  rejected. `--out` is always scan-root relative and does not use `output.dir`.
-- `detectors`: booleans, all default `true`. Ecosystem keys (`node`, `java`,
-  `python`, `go`, `rust`) gate each detector; `routes`, `database`, and `config`
-  gate shared sub-extractors (including env-name extraction); `docs` gates the
-  universal docs/README enrichment. `config` is the detector flag name for env
-  and Spring config extraction, not the config file itself.
-- `include`: optional allowlist of repository-relative POSIX glob patterns.
-  Omitted or empty means every path is eligible. When non-empty, only paths
-  matching at least one pattern are collected.
-- `ignore`: exclusion glob patterns. `ignore` wins over `include`. Patterns are
-  evaluated in order; later matches win, and `!` re-includes a path. `include`
-  has no negation semantics.
-- Glob syntax: `*` matches within one segment, `**` across segments, `?` one
-  character within a segment, and a trailing `/` means directory contents.
-  Patterns containing `/` match the full relative path; patterns without `/`
-  match any path segment at any depth. Absolute paths and `..` segments are
-  invalid config. Use `./package.json` to target only the repo root.
-- `limits`: `maxFiles` (default `20000`) and `maxFileBytes` (default `1048576`).
-  Exceeding `maxFiles` after include/ignore filtering is fatal (exit `1`);
-  files above `maxFileBytes` are skipped with a warning where a detector treats
-  them as optional, or are fatal if an essential manifest requires them.
-  CLI `--max-files` / `--max-file-bytes` override these for one run.
+See [docs/configuration.md](docs/configuration.md) for the complete field
+reference, identity precedence, detector flags, glob syntax, and CLI overrides.
 
 ## Outputs
 
@@ -286,6 +263,7 @@ smoke-scan guidance.
 ## Documentation
 
 - [Implementation plan](docs/plan.md)
+- [Configuration](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [Manifest schema](docs/manifest-schema.md)
 - [Detectors](docs/detectors.md)

@@ -45,7 +45,7 @@ Decisions:
   `typescript ^7.0.2`, `@types/node ^26.6.12`, `@biomejs/biome ^2.6.11`,
   `tsdown ^0.23.10`, `zod-to-json-schema ^3.25.2`.
 - `packageManager` set to `pnpm@12.29.0`; `engines.node` `>=20`.
-- `tsconfig.json` inherits home-tracker base compiler options plus
+- `tsconfig.json` inherits standard base compiler options plus
   `allowImportingTsExtensions: true` and `noEmit: true` so `node src/cli.ts`
   and native TS tests can use explicit `.ts` relative imports while tsdown
   handles emit. `include: ["src", "tests"]`.

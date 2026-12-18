@@ -242,7 +242,7 @@ phase.
   limitations.
 - Add a golden manifest fixture test (byte-stable JSON/Markdown for one fixture;
   update existing golden expectations carefully if format changes).
-- Real-world smoke: scan `/home/hugnol/Projects/home-tracker` read-only using
+- Real-world smoke: scan a local Node monorepo repository read-only using
   `--format json --stdout` (or temp output under `/tmp/opencode`), never
   reading `.env*`/credentials/secrets files and never leaving generated files
   in that repo; review output for correctness/noise and record findings.

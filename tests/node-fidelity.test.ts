@@ -11,7 +11,7 @@ import {
 	writeFile,
 } from "./support.ts";
 
-const HOME_TRACKER = path.join(fixturesDir, "node-home-tracker");
+const EXAMPLE_MONOREPO = path.join(fixturesDir, "node-full-monorepo");
 
 async function scanJson(
 	root: string,
@@ -36,7 +36,7 @@ function component(manifest: Manifest, id: string) {
 	return found;
 }
 
-const HOME_TRACKER_SENTINELS = [
+const EXAMPLE_MONOREPO_SENTINELS = [
 	"root-schema-sentinel-00001",
 	"super-secret-denied-value-12345",
 	"cred-sentinel-98765",
@@ -53,18 +53,21 @@ const HOME_TRACKER_SENTINELS = [
 ];
 
 describe("Phase 3 fidelity", () => {
-	it("scans the home-tracker-like fixture with provenance and no leaked values", async () => {
-		const { manifest, raw, stderr } = await scanJson(HOME_TRACKER);
+	it("scans the full monorepo fixture with provenance and no leaked values", async () => {
+		const { manifest, raw, stderr } = await scanJson(EXAMPLE_MONOREPO);
 		assert.equal(stderr, "");
 		assert.deepEqual(
 			manifest.components.map((item) => item.id),
 			[".", "apps/server", "packages/db"],
 		);
 
-		assert.equal(manifest.system.id, "@fixture/home-tracker");
-		assert.equal(manifest.system.name, "@fixture/home-tracker");
+		assert.equal(manifest.system.id, "@fixture/example-monorepo");
+		assert.equal(manifest.system.name, "@fixture/example-monorepo");
 		assert.ok(manifest.system.description !== null);
-		assert.match(manifest.system.description, /^Home Tracker is a self-hosted/);
+		assert.match(
+			manifest.system.description,
+			/^Example Monorepo is a sample application/,
+		);
 		assert.match(manifest.system.description, /<email>/);
 		assert.match(manifest.system.description, /~\/private\/notes/);
 		assert.match(manifest.system.description, /\[REDACTED\]/);
@@ -213,7 +216,7 @@ describe("Phase 3 fidelity", () => {
 			],
 		);
 
-		for (const sentinel of HOME_TRACKER_SENTINELS) {
+		for (const sentinel of EXAMPLE_MONOREPO_SENTINELS) {
 			assert.equal(raw.includes(sentinel), false, sentinel);
 		}
 		const serialized = JSON.stringify(manifest);
@@ -228,11 +231,11 @@ describe("Phase 3 fidelity", () => {
 	});
 
 	it("is deterministic and --strict drops low-confidence heuristic findings", async () => {
-		const first = await scanJson(HOME_TRACKER);
-		const second = await scanJson(HOME_TRACKER);
+		const first = await scanJson(EXAMPLE_MONOREPO);
+		const second = await scanJson(EXAMPLE_MONOREPO);
 		assert.equal(first.raw, second.raw);
 
-		const strict = await scanJson(HOME_TRACKER, ["--strict"]);
+		const strict = await scanJson(EXAMPLE_MONOREPO, ["--strict"]);
 		const routes = component(strict.manifest, "apps/server").routes;
 		assert.deepEqual(
 			routes.map((item) => `${item.method} ${item.path}`),

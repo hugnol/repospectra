@@ -82,7 +82,7 @@ targeted hardening tweaks. Smoke projects are temporary and not committed.
 
 5. **Default `maxFileBytes` skipped realistic lockfiles.** Raised
    `DEFAULT_MAX_FILE_BYTES` from 256 KiB to 1 MiB (1,048,576) and updated
-   config/limit tests and current docs. Re-scanning `home-tracker` now reads its
+   config/limit tests and current docs. Re-scanning the local Node monorepo now reads its
    ~288 KB `pnpm-lock.yaml` and resolves server dependencies (`hono 5.0.1`,
    `zod 4.6.7`, etc.).
 
@@ -90,7 +90,7 @@ targeted hardening tweaks. Smoke projects are temporary and not committed.
    uses `parseAllDocuments` and merges importer maps across documents (empty
    docs skipped, invalid/non-mapping docs warn and fall back to declared-only).
    This fixed the warning surfaced after the 1 MiB limit change on
-   `home-tracker`.
+   the local Node monorepo.
 
 No other smoke gaps required code changes; Go/Rust outputs were already
 accurate (Gin groups/parameter receivers, Axum routes, migrations, ORMs,
@@ -116,7 +116,7 @@ runtimes, internal edges).
     marker, go runtime.
   - Rust/Axum workspace: 3 components, 4 routes in `crates/api`, SQLx tables,
     internal domain edge, toolchain runtime.
-- `home-tracker` read-only scan: valid, no warning now, lockfile dependency
+- Local Node monorepo read-only scan: valid, no warning now, lockfile dependency
   versions resolved, no generated files written into that repo.
 - New tests:
   - `tests/helm.test.ts` (Helm tooling/values/env/no-leak/malformed/config

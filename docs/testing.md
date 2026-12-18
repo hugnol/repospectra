@@ -18,20 +18,20 @@
 
 ### Fixtures
 
-| Fixture                  | Covers                                                                                                                                                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node-single`            | Single Node package basics, entrypoints, dependencies.                                                                                                                                                                                            |
-| `node-pnpm-monorepo`     | pnpm workspace, catalogs, internal workspace edges, turbo; inline golden Markdown in `tests/markdown.test.ts`.                                                                                                                                    |
-| `node-home-tracker`      | Full-fidelity Node monorepo: README/docs enrichment, Hono routes, Drizzle/SQL tables, pnpm lockfile resolution, env key files and source heuristics, redaction, denied sentinel files; golden JSON/Markdown in `tests/golden/node-home-tracker/`. |
-| `node-next-routes`       | Next App/Pages Router and API route extraction, ignored files.                                                                                                                                                                                    |
-| `node-tanstack-routes`   | TanStack Router file routes and path mappings.                                                                                                                                                                                                    |
-| `node-prisma`            | Prisma models/`@@map`/comments/datasource provider and SQL migration tables.                                                                                                                                                                      |
-| `node-express`           | Express routes and dependency gating.                                                                                                                                                                                                             |
-| `java-maven-multimodule` | Maven parent/BOM/properties/dependencyManagement/modules, Spring routes, config keys/profiles, JPA entities, Flyway, denied sentinels.                                                                                                            |
-| `java-gradle-spring`     | Gradle Kotlin DSL, `libs.versions.toml`, Spring app/library modules, heuristics, denied sentinels.                                                                                                                                                |
-| `python-uv`              | uv workspace, PEP 621/Poetry/requirements, FastAPI routes, SQLAlchemy/Alembic, env keys/heuristics, denied sentinels.                                                                                                                             |
-| `go-mod`                 | `go.mod`/`go.work`, replaces/workspace edges, gin/echo/chi/fiber/gorilla/net/http routes, GORM, SQL migrations, env, denied sentinels.                                                                                                            |
-| `rust-workspace`         | Cargo workspace, inheritance, axum/actix/Rocket routes, sqlx/Diesel, toolchain, migrations, env, denied sentinels.                                                                                                                                |
+| Fixture                  | Covers                                                                                                                                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node-single`            | Single Node package basics, entrypoints, dependencies.                                                                                                                                                                                             |
+| `node-pnpm-monorepo`     | pnpm workspace, catalogs, internal workspace edges, turbo; inline golden Markdown in `tests/markdown.test.ts`.                                                                                                                                     |
+| `node-full-monorepo`     | Full-fidelity Node monorepo: README/docs enrichment, Hono routes, Drizzle/SQL tables, pnpm lockfile resolution, env key files and source heuristics, redaction, denied sentinel files; golden JSON/Markdown in `tests/golden/node-full-monorepo/`. |
+| `node-next-routes`       | Next App/Pages Router and API route extraction, ignored files.                                                                                                                                                                                     |
+| `node-tanstack-routes`   | TanStack Router file routes and path mappings.                                                                                                                                                                                                     |
+| `node-prisma`            | Prisma models/`@@map`/comments/datasource provider and SQL migration tables.                                                                                                                                                                       |
+| `node-express`           | Express routes and dependency gating.                                                                                                                                                                                                              |
+| `java-maven-multimodule` | Maven parent/BOM/properties/dependencyManagement/modules, Spring routes, config keys/profiles, JPA entities, Flyway, denied sentinels.                                                                                                             |
+| `java-gradle-spring`     | Gradle Kotlin DSL, `libs.versions.toml`, Spring app/library modules, heuristics, denied sentinels.                                                                                                                                                 |
+| `python-uv`              | uv workspace, PEP 621/Poetry/requirements, FastAPI routes, SQLAlchemy/Alembic, env keys/heuristics, denied sentinels.                                                                                                                              |
+| `go-mod`                 | `go.mod`/`go.work`, replaces/workspace edges, gin/echo/chi/fiber/gorilla/net/http routes, GORM, SQL migrations, env, denied sentinels.                                                                                                             |
+| `rust-workspace`         | Cargo workspace, inheritance, axum/actix/Rocket routes, sqlx/Diesel, toolchain, migrations, env, denied sentinels.                                                                                                                                 |
 
 > **Denied sentinel files:** in local working trees, several fixtures may
 > contain denied files (`.env`, `credentials.json`, `secrets.txt`, and similar)
@@ -100,11 +100,11 @@ package managers, or build tools.
 
 ## Golden manifest tests
 
-`tests/golden.test.ts` snapshots the full pipeline for the `node-home-tracker`
+`tests/golden.test.ts` snapshots the full pipeline for the `node-full-monorepo`
 fixture:
 
-- Expected files: `tests/golden/node-home-tracker/manifest.json` (canonical JSON)
-  and `tests/golden/node-home-tracker/manifest.md` (Markdown).
+- Expected files: `tests/golden/node-full-monorepo/manifest.json` (canonical JSON)
+  and `tests/golden/node-full-monorepo/manifest.md` (Markdown).
 - The test builds the manifest directly through config → file index → all
   registered detectors → docs enrichment → `buildManifest`, with a fake
   `GitClient` returning `null` metadata and a fixed generator
@@ -127,7 +127,7 @@ UPDATE_GOLDEN=1 node --test tests/golden.test.ts
 node --test tests/golden.test.ts
 ```
 
-Then review the diff in `tests/golden/node-home-tracker/manifest.json` and
+Then review the diff in `tests/golden/node-full-monorepo/manifest.json` and
 `manifest.md` for correctness, no leaked values/sentinels, no absolute paths,
 and stable ordering. Never hand-edit golden bytes; let the renderer regenerate
 them. If a generator/version bump changes `generator.version`, update
@@ -139,7 +139,7 @@ output is preserved; do not add generated temp files there.
 
 - Keep smoke artifacts under `/tmp/opencode` or use `--stdout`. Never write
   generated manifest/config files into a scanned repository you do not own, and
-  never run a scan that writes into `/home/hugnol/Projects/home-tracker`.
+  never run a scan that writes into the scanned repository.
 - Built CLI smoke on fixtures:
 
   ```bash

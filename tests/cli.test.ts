@@ -790,15 +790,15 @@ describe("scan", () => {
 	});
 
 	it("--strict omits low-confidence heuristic routes", async () => {
-		const homeTracker = path.join(
+		const fullMonorepo = path.join(
 			repoRoot,
 			"tests",
 			"fixtures",
-			"node-home-tracker",
+			"node-full-monorepo",
 		);
 		const result = await runCli([
 			"scan",
-			homeTracker,
+			fullMonorepo,
 			"--format",
 			"json",
 			"--stdout",

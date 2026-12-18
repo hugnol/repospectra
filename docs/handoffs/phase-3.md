@@ -6,7 +6,7 @@ Summary: Completed the fidelity layer and deep Node detectors: schema/provenance
 updates, pnpm lockfile resolution, env-name extraction, Hono/Express/Next/TanStack
 routes, Drizzle/Prisma/SQL database extraction, docs/README enrichment, curated
 framework/tooling/database fingerprints, deny-list enforcement, text redaction,
-and `--strict` filtering. Added the `home-tracker`-like fixture and secret-leak
+and `--strict` filtering. Added the monorepo acceptance fixture and secret-leak
 tests. Phase 3 began under a subagent that hit a usage limit; the main session
 reviewed and finished the partial tree.
 
@@ -22,7 +22,7 @@ Files added:
 - `src/detect/ecosystems/node/frameworks.ts` — curated dependency fingerprints.
 - `src/detect/ecosystems/node/lockfile.ts` — pnpm v6/v9 importer lockfile parsing.
 - Fixtures:
-  - `tests/fixtures/node-home-tracker/` — monorepo acceptance fixture with README,
+  - `tests/fixtures/node-full-monorepo/` — monorepo acceptance fixture with README,
     docs, Hono routes, Drizzle schema/config, SQL migration, lockfile, `.env.schema`,
     `.env.example`, and intentional denied files (`.env`, `credentials.json`,
     `secrets.txt`) containing sentinel values. The denied files exist only to
@@ -123,7 +123,7 @@ Verification:
 - `pnpm typecheck` — passed (`tsc --noEmit`).
 - `pnpm lint` — passed (`biome check .`, 100 files).
 - `pnpm build` — passed (`dist/cli.js`, 115.67 kB, gzip 29.14 kB).
-- `node dist/cli.js scan tests/fixtures/node-home-tracker --format json --stdout`
+- `node dist/cli.js scan tests/fixtures/node-full-monorepo --format json --stdout`
   — exit 0, no stderr; `validate` on the output exited 0 (`schemaVersion 1`).
 - Smoke manifest checks: no sentinel values leaked; `apps/server` has 3 routes
   (low template `/api/items/:param`), 5 env names, Drizzle component has 3 tables;
@@ -151,7 +151,7 @@ Known limitations:
 - Fixtures under `tests/fixtures/` are excluded from `tsconfig` typecheck but are
   linted by Biome; keep fixture files formatting/lint clean (or add targeted
   `biome-ignore` comments).
-- The `home-tracker` fixture intentionally contains denied sentinel files
+- The `node-full-monorepo` fixture intentionally contains denied sentinel files
   (`.env`, `credentials.json`, `secrets.txt`); never read or print their contents.
 
 Next phase needs (Phase 4a — Java / Spring Boot):

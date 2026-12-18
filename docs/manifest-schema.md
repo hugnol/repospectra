@@ -189,18 +189,18 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
 	"schemaVersion": 1,
 	"generator": { "name": "repospectra", "version": "0.1.0" },
 	"repository": {
-		"name": "home-tracker",
+		"name": "example-repo",
 		"root": ".",
 		"vcs": {
 			"type": "git",
-			"remote": "github.com/owner/home-tracker",
+			"remote": "github.com/owner/example-repo",
 			"head": "abc123",
 			"branch": "main"
 		}
 	},
 	"system": {
-		"id": "home-tracker",
-		"name": "home-tracker",
+		"id": "example-id",
+		"name": "Example ID",
 		"description": "First README paragraph, capped.",
 		"languages": [{ "name": "typescript", "files": 120 }],
 		"packageManagers": ["pnpm@12.29.0"],
@@ -234,7 +234,7 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
 				"dev": [],
 				"internal": [
 					{
-						"name": "@home-tracker/db",
+						"name": "@example/db",
 						"specifier": "workspace:*",
 						"basis": "declared"
 					}
@@ -270,7 +270,7 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
 		},
 		{
 			"id": "packages/db",
-			"name": "@home-tracker/db",
+			"name": "@example/db",
 			"path": "packages/db",
 			"kind": "library",
 			"ecosystem": "node",

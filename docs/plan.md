@@ -177,18 +177,18 @@ repospectra/
   "schemaVersion": 1,
   "generator": { "name": "repospectra", "version": "0.1.0" },
   "repository": {
-    "name": "home-tracker",
+    "name": "example-repo",
     "root": ".",
     "vcs": {
       "type": "git",
-      "remote": "github.com/owner/home-tracker",
+      "remote": "github.com/owner/example-repo",
       "head": "abc123",
       "branch": "main"
     }
   },
   "system": {
-    "id": "home-tracker",
-    "name": "home-tracker",
+    "id": "example-id",
+    "name": "Example ID",
     "description": "First README paragraph, capped.",
     "languages": [{ "name": "typescript", "files": 120 }],
     "packageManagers": ["pnpm@12.28.0"],
@@ -223,7 +223,7 @@ repospectra/
         ],
         "dev": [],
         "internal": [
-          { "name": "@home-tracker/db", "specifier": "workspace:*", "basis": "declared" }
+          { "name": "@example/db", "specifier": "workspace:*", "basis": "declared" }
         ]
       },
       "frameworks": [
@@ -396,9 +396,9 @@ repospectra --help
 ```json
 {
   "system": {
-    "id": "home-tracker",
-    "name": "Home Tracker",
-    "description": "Self-hosted household inventory app."
+    "id": "example-id",
+    "name": "Example ID",
+    "description": "Example system description."
   },
   "output": {
     "dir": ".",
@@ -515,7 +515,7 @@ that override repo-derived identity; see "System identity" and "Collection scope
 - [x] Docs detector (README summary capped, docs list).
 - [x] Fingerprints (framework/tooling/database tags).
 - [x] Redaction, deny list, limits; secret-leak test.
-- [x] Acceptance: `home-tracker`-like fixture shows routes/tables/env names with
+- [x] Acceptance: a monorepo fixture shows routes/tables/env names with
       provenance; no values leak.
 
 ### Phase 3b — Config-fed system metadata and collection scope
@@ -560,7 +560,7 @@ that override repo-derived identity; see "System identity" and "Collection scope
 - [x] `README.md`, `docs/architecture.md`, `docs/manifest-schema.md`,
       `docs/detectors.md`, `docs/testing.md`, ADRs.
 - [x] Golden manifest fixture test.
-- [x] Scan `home-tracker`; review output for correctness and noise.
+- [x] Scan a local real-world Node repository; review output for correctness and noise.
 - [x] Final: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, scan smoke.
 
 ### Phase 6 — Local multi-ecosystem smoke hardening
@@ -728,7 +728,7 @@ node dist/cli.js validate repospectra.json
 Real-world smoke:
 
 ```bash
-cd ~/Projects/home-tracker
+cd /path/to/example-repo
 node ~/Projects/repospectra/dist/cli.js scan .
 ```
 
