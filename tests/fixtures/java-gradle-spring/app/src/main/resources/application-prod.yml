@@ -1,0 +1,4 @@
+logging:
+  level:
+    root: INFO
+  sentinel: yml-profile-sentinel-44444

@@ -1,0 +1,6 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+catalog:
+  hono: ^5.0.0
+  zod: ^4.0.0

@@ -1,0 +1,16 @@
+{
+	"name": "@fixture/node-single",
+	"version": "1.0.0",
+	"private": true,
+	"main": "src/index.ts",
+	"scripts": {
+		"build": "tsc",
+		"test": "node --test"
+	},
+	"dependencies": {
+		"zod": "^4.0.0"
+	},
+	"devDependencies": {
+		"typescript": "^7.0.0"
+	}
+}

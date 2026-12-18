@@ -1,0 +1,19 @@
+node_modules
+dist
+.turbo
+coverage
+*.log
+.DS_Store
+
+# Never commit secret-bearing files (including fixture sentinels; local only)
+.env
+.env.*
+!.env.example
+!.env.schema
+credentials.json
+secrets.txt
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore

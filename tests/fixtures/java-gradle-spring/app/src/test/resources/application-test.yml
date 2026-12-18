@@ -1,0 +1,6 @@
+test:
+  only:
+    key: gradle-test-key-sentinel-55555
+server:
+  servlet:
+    context-path: /should-not-be-read

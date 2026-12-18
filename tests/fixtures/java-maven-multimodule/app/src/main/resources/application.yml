@@ -1,0 +1,18 @@
+server:
+  servlet:
+    context-path: /billing
+
+spring:
+  datasource:
+    url: jdbc:postgresql://db-sentinel.invalid:5432/billing?secret=jdbc-url-sentinel-00001
+    username: billing_user
+    password: unique-db-pass-sentinel-22222
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  greeting: unique-greeting-sentinel-33333
+  tags:
+    - tag-sentinel-44444
+    - tag-sentinel-55555

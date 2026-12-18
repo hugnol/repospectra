@@ -1,0 +1,9 @@
+{
+	"name": "@fixture/express-app",
+	"version": "1.0.0",
+	"private": true,
+	"main": "src/app.ts",
+	"dependencies": {
+		"express": "^4.21.0"
+	}
+}

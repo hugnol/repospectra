@@ -1,0 +1,14 @@
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+// A comment model Fake { }
+model User {
+  id Int @id
+  @@map("users")
+}
+
+model Post {
+  id Int @id
+}

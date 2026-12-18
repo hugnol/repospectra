@@ -1,0 +1,20 @@
+{
+	"name": "@fixture/server",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"scripts": {
+		"dev": "tsx watch src/index.ts",
+		"start": "DATABASE_URL=postgres://admin:hunter2@db.internal/app node src/index.ts",
+		"deploy": "API_KEY=deploy-secret-sentinel-54321 ./scripts/deploy.sh"
+	},
+	"dependencies": {
+		"@fixture/db": "workspace:*",
+		"hono": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"vitest": "^3.0.0"
+	}
+}

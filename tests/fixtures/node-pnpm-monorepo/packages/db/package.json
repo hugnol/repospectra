@@ -1,0 +1,14 @@
+{
+	"name": "@fixture/db",
+	"version": "0.1.0",
+	"private": true,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"dependencies": {
+		"zod": "catalog:"
+	}
+}

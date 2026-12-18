@@ -1,0 +1,12 @@
+{
+	"name": "@fixture/monorepo",
+	"version": "1.0.0",
+	"private": true,
+	"packageManager": "pnpm@12.29.0",
+	"scripts": {
+		"build": "turbo build"
+	},
+	"devDependencies": {
+		"turbo": "^2.0.0"
+	}
+}

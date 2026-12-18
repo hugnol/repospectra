@@ -1,0 +1,20 @@
+{
+	"name": "@fixture/db",
+	"version": "1.0.0",
+	"private": true,
+	"main": "src/index.ts",
+	"types": "src/index.ts",
+	"exports": {
+		".": {
+			"types": "./src/index.ts",
+			"import": "./src/index.ts"
+		}
+	},
+	"dependencies": {
+		"better-sqlite3": "^11.0.0",
+		"drizzle-orm": "^0.40.0"
+	},
+	"devDependencies": {
+		"drizzle-kit": "^0.30.0"
+	}
+}
