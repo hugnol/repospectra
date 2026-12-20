@@ -4,10 +4,20 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js >=20](https://img.shields.io/badge/node-%3E%3D20-5FA04E.svg)](https://nodejs.org/)
 
-Standalone CLI that scans a repository and emits a deterministic manifest
-(`repospectra.json` + `repospectra.md`) describing the system for downstream
-indexing, search, and Q&A. The manifest is the product: `repospectra` does not
-push, embed, store, or query anything.
+`repospectra` answers a simple question: **what is this repository actually made of?** It scans a codebase offline and produces one compact, deterministic map of its components, workspaces, dependencies, frameworks, routes, database tables, env/config names, and docs.
+
+You get two outputs: `repospectra.json` for tools and `repospectra.md` for humans. The manifest is the product: `repospectra` does not push, embed, store, or query anything.
+
+## What it is good for
+
+- **Understanding an unfamiliar repository:** see how a codebase is put together without manually tracing dozens of manifests, build files, and config files.
+- **Onboarding and architecture docs:** commit `repospectra.md` as a readable map and keep `repospectra.json` as the machine-readable source of truth.
+- **AI, search, and RAG pipelines:** feed a bounded, source-linked manifest into an indexer, MCP server, or Q&A system instead of dumping raw repository files; every fact carries provenance where applicable.
+- **Keeping docs honest:** run `repospectra scan . --check --strict` in pre-commit or CI so the build fails when the code changes and the committed map is stale.
+- **Polyglot and legacy repositories:** normalize Node/TypeScript, Java/Kotlin, Python, Go, Rust, and Helm facts into one manifest, including old layouts, multi-module builds, and workspace monorepos.
+- **Safe automated collection:** no network access, no scanned-repo execution, relative POSIX paths only, deny-listed secret files, and env/config values are never emitted.
+
+Example: instead of grepping separately across Java controllers, Go routers, and TypeScript handlers, you get one normalized route list with framework, path, method, source file, line number, confidence, and basis.
 
 ## Supported stacks
 
