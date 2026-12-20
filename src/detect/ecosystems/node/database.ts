@@ -3,6 +3,7 @@ import { isDeniedPath } from "../../../util/deny.ts";
 import { FileTooLargeError } from "../../files.ts";
 import { compareStrings, createOwnership, joinPath } from "../../ownership.ts";
 import type { DetectorContext } from "../../registry.ts";
+import { isNodeNonProductSource } from "./common.ts";
 import { type PackageJson, packageDependencyNames } from "./package-json.ts";
 
 /**
@@ -182,7 +183,7 @@ async function scanComponentFiles(
 	let prismaProvider: string | null = null;
 
 	for (const relativePath of ownedPaths) {
-		if (isDeniedPath(relativePath)) {
+		if (isDeniedPath(relativePath) || isNodeNonProductSource(relativePath)) {
 			continue;
 		}
 		const extension = extensionOf(relativePath);
@@ -333,7 +334,9 @@ export async function detectDatabase(
 		const names = packageDependencyNames(component.pkg);
 		const orm = inferDependency(names, ORM_BY_DEPENDENCY);
 		const driverEngine = inferDependency(names, ENGINE_BY_DEPENDENCY);
-		const ownedPaths = ownedByComponent.get(component.id) ?? [];
+		const ownedPaths = (ownedByComponent.get(component.id) ?? []).filter(
+			(relativePath) => !isNodeNonProductSource(relativePath),
+		);
 		const scan = await scanComponentFiles(context, ownedPaths);
 
 		let engine: string | null = null;

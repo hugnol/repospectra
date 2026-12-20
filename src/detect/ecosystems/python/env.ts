@@ -5,6 +5,7 @@ import { compareStrings, createOwnership } from "../../ownership.ts";
 import type { DetectorContext } from "../../registry.ts";
 import {
 	isDeniedBuildPath,
+	isDocumentationOrExampleSource,
 	isNoiseDirectory,
 	isPythonSource,
 	isTestSource,
@@ -153,6 +154,7 @@ export async function detectEnv(
 		if (
 			!isPythonSource(relativePath) ||
 			isTestSource(relativePath) ||
+			isDocumentationOrExampleSource(relativePath) ||
 			isNoiseDirectory(relativePath) ||
 			isDeniedBuildPath(relativePath) ||
 			isDeniedPath(relativePath)

@@ -72,18 +72,31 @@ package managers, or build tools.
   include/ignore precedence, limits, binary/oversize reads).
 - **Git and builder:** `tests/git.test.ts` (remote normalization, non-repo null
   metadata) and `tests/builder.test.ts` (system id/description precedence,
-  redaction/capping, sorting/dedupe, dangling edge drop, absolute path
-  rejection).
+  redaction/capping, sorting/dedupe, duplicate-id cross-ecosystem merging,
+  dangling edge drop, absolute path rejection).
 - **Detectors:** `tests/node.test.ts`, `tests/node-fidelity.test.ts`,
   `tests/java.test.ts`, `tests/java-fidelity.test.ts`, `tests/python.test.ts`,
   `tests/go.test.ts`, `tests/rust.test.ts`, and `tests/helm.test.ts` cover
   fixtures, malformed essential vs optional manifests, provenance/confidence,
   `--strict`, detector flag gating, no-leak checks, determinism, Express mount
   and FastAPI `include_router` prefix composition, Spring config placeholder
-  env names, multi-document pnpm lockfiles, and Helm chart enrichment. The
-  Phase 6 smoke projects (Spring Boot + Helm, Node/Express, Python/FastAPI,
-  Go/Gin, Rust/Axum) were created under `/tmp/opencode/repospectra-smoke/` for
-  manual smoke verification and are not checked into the repository.
+  env names, multi-document pnpm lockfiles, Helm chart enrichment, Java nested
+  annotation/brace scanning without backtracking, legacy Node root `index.js`
+  entrypoints, test/example noise filtering for Node routes/env/database,
+  Node detector-flag gating, Next `src/app` and `src/pages` routes, Python
+  docs/test requirements filtering, and Rust `diesel-async` engine/example
+  migration extraction. The Phase 6 smoke projects (Spring Boot + Helm,
+  Node/Express, Python/FastAPI, Go/Gin, Rust/Axum) were created under
+  `/tmp/opencode/repospectra-smoke/` for manual smoke verification and are not
+  checked into the repository.
+- **Cross-stack regression matrix:** `tests/stack-matrix.test.ts` runs a shared
+  contract against the canonical fixture for every stack: workspace graph and
+  sorted components, routes, database tables, env names, package/build managers,
+  byte-identical repeat scans, validated `--strict` output, and exact
+  low-confidence filtering. It also exercises Node+Python root merging through
+  the CLI. Run `node --test --experimental-test-coverage` for a coverage report
+  (currently ~90% lines); use the matrix plus per-ecosystem tests before
+  changing shared extraction behavior.
 - **Renderers and validation:** `tests/markdown.test.ts` (inline golden Markdown
   for `node-pnpm-monorepo`, top-dependency cap, script command hiding,
   `generatedAt`, JSON determinism), `tests/validate.test.ts` (unknown keys,
@@ -134,6 +147,36 @@ them. If a generator/version bump changes `generator.version`, update
 `GENERATOR` in `tests/golden.test.ts` (and any other fixed generator fixtures)
 before regenerating. `tests/golden/**` is excluded from Biome so exact renderer
 output is preserved; do not add generated temp files there.
+
+## Real-world hardening corpus
+
+The manual hardening corpus lives outside the repository under
+`/tmp/opencode/repospectra-corpus/`; acquisition uses network access once, then
+all scans are offline and read-only. Do not commit third-party checkouts or add
+network acquisition to automated tests/CI. Snapshot below: 2026-12-20, scanned
+with default limits (`--format json --stdout`, `validate`, repeat determinism
+comparison, `--strict`, and Markdown).
+
+| Era    | Repository                         | Stack                     | Pinned commit                              |
+| ------ | ---------------------------------- | ------------------------- | ------------------------------------------ |
+| legacy | `expressjs/express`                | Node / CommonJS           | `43fca52d28a422c8be48fd489cbd4f2d6152bab6` |
+| legacy | `moment/moment`                    | Node / browser JS         | `c2a703a4d84aa57ee2722ff8fb4a8016279fb3c4` |
+| legacy | `google/guava`                     | Java / Maven              | `a167bc9bccb014d9f99a446a4fedfd48c4806804` |
+| legacy | `django/django`                    | Python monolith           | `75c356457b9c742933124e6dc2eb7422135c5c30` |
+| legacy | `rclone/rclone`                    | Go single module          | `d4681adba8e7573263827483f2b61f73973863c6` |
+| legacy | `BurntSushi/ripgrep`               | Rust / Cargo workspace    | `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f` |
+| modern | `honojs/hono`                      | TypeScript                | `d21b2d8711dc2f88e45d86bf0fdbc0d910288965` |
+| modern | `spring-projects/spring-petclinic` | Java / Spring Boot        | `3be767b4d6ebde5e331302c546d31a3e6884737c` |
+| modern | `fastapi/fastapi`                  | Python                    | `48f3584d8bf2326e26b5ccd4fc26156a49e6937b` |
+| modern | `gofiber/fiber`                    | Go                        | `adf3c354ad9f5fd39f330cb83f809c271a05e061` |
+| modern | `t3-oss/create-t3-turbo`           | TypeScript / pnpm / turbo | `8f945b7bb3bfb3ca8358d48b1ff0214079bc11ee` |
+| modern | `tokio-rs/axum`                    | Rust / Cargo workspace    | `b04b2988591c79793d964ebdac2b50e88eccc648` |
+
+All 12 complete, validate, and reproduce byte-identical JSON across repeated
+scans; `--strict` and Markdown scans also validate. Expected warnings are
+non-default Maven profiles in Guava/Petclinic. Findings from this snapshot are
+recorded in `docs/handoffs/phase-7.md`; keep third-party checkouts and scan
+outputs under `/tmp/opencode`.
 
 ## Smoke checks and no-execution policy
 

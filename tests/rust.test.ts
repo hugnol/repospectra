@@ -392,6 +392,57 @@ table! {
 		}
 	});
 
+	it("extracts diesel-async engine and example workspace migrations", async () => {
+		const root = await makeTempDir("repospectra-rust-example-db-");
+		try {
+			await writeFile(
+				root,
+				"Cargo.toml",
+				`[workspace]
+members = ["examples/*"]
+resolver = "2"
+`,
+			);
+			await writeFile(
+				root,
+				"examples/demo/Cargo.toml",
+				`[package]
+name = "example-demo"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+diesel = "2.2"
+diesel-async = { version = "0.9", features = ["postgres"] }
+`,
+			);
+			await writeFile(root, "examples/demo/src/main.rs", "fn main() {}\n");
+			await writeFile(
+				root,
+				"examples/demo/migrations/0001_init/up.sql",
+				"CREATE TABLE widgets (id INTEGER PRIMARY KEY);\n",
+			);
+
+			const { manifest, stderr } = await scanJson(root);
+			assert.equal(stderr, "");
+			const demo = component(manifest, "examples/demo");
+			assert.deepEqual(demo.database, {
+				engine: "postgresql",
+				orm: "diesel",
+				migrations: "diesel",
+				tables: [
+					{
+						name: "widgets",
+						source: "examples/demo/migrations/0001_init/up.sql",
+						basis: "heuristic",
+					},
+				],
+			});
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
 	it("respects detector flags for routes, database, and env extraction", async () => {
 		const root = await makeTempDir("repospectra-rust-flags-");
 		try {

@@ -170,12 +170,14 @@ export function packageDependencySpecifiers(
  * - tool when `bin` is present and there are no server/application signals;
  * - application when `scripts.start` exists, a server framework is declared,
  *   or `scripts.dev` coexists with a UI/build framework;
- * - library when `main`/`module`/`exports`/`types` is present;
+ * - library when `main`/`module`/`exports`/`types` or an entrypoint file is
+ *   present;
  * - unknown otherwise.
  */
 export function classifyComponentKind(
 	pkg: PackageJson | null,
 	isWorkspaceRoot: boolean,
+	entrypoints: readonly string[] = [],
 ): ComponentKind {
 	if (isWorkspaceRoot) {
 		return "workspace-root";
@@ -206,7 +208,8 @@ export function classifyComponentKind(
 		isPresent(pkg.main) ||
 		isPresent(pkg.module) ||
 		isPresent(pkg.exports) ||
-		isPresent(pkg.types)
+		isPresent(pkg.types) ||
+		entrypoints.length > 0
 	) {
 		return "library";
 	}
@@ -270,7 +273,17 @@ export function collectEntrypoints(
 		collectExportPaths(pkg.exports, entries);
 	}
 
-	for (const candidate of ["src/index.ts", "src/index.js", "src/main.ts"]) {
+	for (const candidate of [
+		"index.ts",
+		"index.tsx",
+		"index.js",
+		"index.mjs",
+		"index.cjs",
+		"src/index.ts",
+		"src/index.js",
+		"src/main.ts",
+		"src/main.js",
+	]) {
 		const relativePath =
 			componentDir === "." ? candidate : `${componentDir}/${candidate}`;
 		if (files.has(relativePath)) {

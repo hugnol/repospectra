@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { analyzeSource } from "../src/detect/ecosystems/java/source.ts";
 import type { Manifest } from "../src/manifest/schema.ts";
 import { validateManifest } from "../src/manifest/validate.ts";
 import { makeTempDir, removeTempDir, runCli, writeFile } from "./support.ts";
@@ -28,6 +29,35 @@ function component(manifest: Manifest, id: string) {
 }
 
 describe("Java detector", () => {
+	it("associates nested class annotations without regex backtracking", {
+		timeout: 2000,
+	}, () => {
+		const analysis = analyzeSource(`@Deprecated
+class Outer {
+  @Override
+  public final Object precomputed() {
+    return this;
+  }
+
+  /** {@link FastMatcher} which overrides {@code toString()} with a custom name. */
+  @GwtIncompatible
+  private static class Inner {}
+}`);
+
+		const inner = analysis.classes.find((item) => item.name === "Inner");
+		assert.ok(inner);
+		assert.deepEqual(
+			inner.annotations.map((item) => item.simpleName),
+			["GwtIncompatible"],
+		);
+		const outer = analysis.classes.find((item) => item.name === "Outer");
+		assert.ok(outer);
+		assert.deepEqual(
+			outer.annotations.map((item) => item.simpleName),
+			["Deprecated"],
+		);
+	});
+
 	it("warns and skips malformed Maven POMs while keeping valid modules", async () => {
 		const temp = await makeTempDir("repospectra-java-malformed-");
 		try {

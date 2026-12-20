@@ -244,7 +244,8 @@ export const nodeDetector: EcosystemDetector = {
 			const { id, dir, pkg } = entry;
 			const isRoot = id === ".";
 			const isWorkspaceRoot = isRoot && discovery.workspaceDirs.length > 0;
-			const kind = classifyComponentKind(pkg, isWorkspaceRoot);
+			const entrypoints = collectEntrypoints(pkg, dir, context.files);
+			const kind = classifyComponentKind(pkg, isWorkspaceRoot, entrypoints);
 			const fallbackName = isRoot
 				? path.basename(context.root) || "root"
 				: path.posix.basename(dir);
@@ -267,7 +268,7 @@ export const nodeDetector: EcosystemDetector = {
 				kind,
 				ecosystem: "node",
 				language: detectLanguage(context.files, dir),
-				entrypoints: collectEntrypoints(pkg, dir, context.files),
+				entrypoints,
 				scripts: sortedScripts(pkg, context.redact),
 				dependencies: resolved.dependencies,
 				frameworks: detectFrameworks(resolved.dependencies, context.redact),

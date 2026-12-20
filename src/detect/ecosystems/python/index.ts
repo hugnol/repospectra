@@ -19,8 +19,10 @@ import {
 	compareStrings,
 	fileBelongsToDir,
 	isDeniedBuildPath,
+	isDocumentationOrExampleSource,
 	isNoiseDirectory,
 	isPythonSource,
+	isRequirementsFile,
 	isTestSource,
 	readOptionalText,
 	uniqueSorted,
@@ -175,6 +177,7 @@ export async function detectPython(
 			(relativePath) =>
 				isPythonSource(relativePath) &&
 				!isTestSource(relativePath) &&
+				!isDocumentationOrExampleSource(relativePath) &&
 				!isNoiseDirectory(relativePath) &&
 				!isDeniedBuildPath(relativePath),
 		)
@@ -260,6 +263,7 @@ export async function detectPython(
 				(relativePath) =>
 					isSqlMigration(relativePath) &&
 					!isTestSource(relativePath) &&
+					!isDocumentationOrExampleSource(relativePath) &&
 					!isNoiseDirectory(relativePath) &&
 					!isDeniedBuildPath(relativePath),
 			)
@@ -298,7 +302,11 @@ export async function detectPython(
 		}
 	}
 	for (const relativePath of context.files.paths) {
-		if (isNoiseDirectory(relativePath) || isDeniedBuildPath(relativePath)) {
+		if (
+			isNoiseDirectory(relativePath) ||
+			isDeniedBuildPath(relativePath) ||
+			isDocumentationOrExampleSource(relativePath)
+		) {
 			continue;
 		}
 		const basename = path.posix.basename(relativePath).toLowerCase();
@@ -385,11 +393,7 @@ export async function detectPython(
 	const hasPyproject = [...factsByDir.values()].some(
 		(facts) => !facts.isSynthesized,
 	);
-	const hasRequirements = context.files.paths.some((relativePath) =>
-		/^requirements(?:[-_.][a-z0-9._-]+)?\.txt$/i.test(
-			path.posix.basename(relativePath),
-		),
-	);
+	const hasRequirements = context.files.paths.some(isRequirementsFile);
 	const usesUv = anyWorkspace || context.files.paths.includes("uv.lock");
 	const packageManagers: string[] = [];
 	if (usesUv) {

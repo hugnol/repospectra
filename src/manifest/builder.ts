@@ -3,6 +3,7 @@ import type { ResolvedConfig } from "../config.ts";
 import { formatDescription } from "../detect/docs.ts";
 import type { FileIndex } from "../detect/files.ts";
 import type { GitMetadata } from "../detect/git.ts";
+import { createOwnership } from "../detect/ownership.ts";
 import type { DetectionSystemHints } from "../detect/registry.ts";
 import { isAbsolutePath } from "../util/paths.ts";
 import { redact } from "../util/redact.ts";
@@ -198,6 +199,175 @@ function normalizeComponent(component: Component): Component {
 	};
 }
 
+const ECOSYSTEM_BY_EXTENSION: Record<string, string> = {
+	".ts": "node",
+	".tsx": "node",
+	".mts": "node",
+	".cts": "node",
+	".js": "node",
+	".jsx": "node",
+	".mjs": "node",
+	".cjs": "node",
+	".java": "java",
+	".kt": "java",
+	".kts": "java",
+	".py": "python",
+	".go": "go",
+	".rs": "rust",
+};
+
+const KIND_PRIORITY: Record<Component["kind"], number> = {
+	application: 5,
+	service: 5,
+	tool: 4,
+	library: 3,
+	"workspace-root": 2,
+	unknown: 1,
+};
+
+function ecosystemSourceCounts(
+	files: FileIndex,
+	components: readonly Component[],
+): Map<string, Map<string, number>> {
+	const owner = createOwnership([
+		...new Set(components.map((item) => item.path)),
+	]);
+	const counts = new Map<string, Map<string, number>>();
+	for (const relativePath of files.paths) {
+		const componentId = owner(relativePath);
+		const ecosystem =
+			ECOSYSTEM_BY_EXTENSION[path.posix.extname(relativePath).toLowerCase()];
+		if (componentId === null || ecosystem === undefined) {
+			continue;
+		}
+		let byEcosystem = counts.get(componentId);
+		if (byEcosystem === undefined) {
+			byEcosystem = new Map<string, number>();
+			counts.set(componentId, byEcosystem);
+		}
+		byEcosystem.set(ecosystem, (byEcosystem.get(ecosystem) ?? 0) + 1);
+	}
+	return counts;
+}
+
+function primaryComponentFor(
+	candidates: readonly Component[],
+	counts: ReadonlyMap<string, ReadonlyMap<string, number>>,
+): Component {
+	let best = candidates[0];
+	if (best === undefined) {
+		throw new Error("Cannot merge an empty component group");
+	}
+	let bestCount = counts.get(best.id)?.get(best.ecosystem) ?? 0;
+	for (let index = 1; index < candidates.length; index += 1) {
+		const candidate = candidates[index];
+		if (candidate === undefined) {
+			continue;
+		}
+		const count = counts.get(candidate.id)?.get(candidate.ecosystem) ?? 0;
+		const stronger =
+			count > bestCount ||
+			(count === bestCount &&
+				best.language === null &&
+				candidate.language !== null) ||
+			(count === bestCount &&
+				(best.language !== null) === (candidate.language !== null) &&
+				KIND_PRIORITY[candidate.kind] > KIND_PRIORITY[best.kind]);
+		if (stronger) {
+			best = candidate;
+			bestCount = count;
+		}
+	}
+	return best;
+}
+
+function mergeDatabaseInfo(
+	primary: Component["database"],
+	others: readonly Component["database"][],
+): Component["database"] {
+	let merged = primary;
+	for (const other of others) {
+		if (other === null) {
+			continue;
+		}
+		if (merged === null) {
+			merged = { ...other, tables: [...other.tables] };
+			continue;
+		}
+		merged = {
+			engine: merged.engine ?? other.engine,
+			orm: merged.orm ?? other.orm,
+			migrations: merged.migrations ?? other.migrations,
+			tables: [...merged.tables, ...other.tables],
+		};
+	}
+	return merged;
+}
+
+function mergeDuplicateComponents(
+	primary: Component,
+	others: readonly Component[],
+): Component {
+	const components = [primary, ...others];
+	const scripts: Record<string, string> = {};
+	let basePath: string | null = null;
+	let readme: string | null = null;
+	let runtime = primary.runtime;
+	for (const component of components) {
+		for (const [key, value] of Object.entries(component.scripts)) {
+			if (!(key in scripts)) {
+				scripts[key] = value;
+			}
+		}
+		basePath ??= component.config.basePath;
+		readme ??= component.docs.readme;
+		runtime ??= component.runtime;
+	}
+	const kind =
+		primary.kind !== "unknown"
+			? primary.kind
+			: (components.find((component) => component.kind !== "unknown")?.kind ??
+				primary.kind);
+	const language =
+		primary.language ??
+		components.find((component) => component.language !== null)?.language ??
+		null;
+
+	return {
+		...primary,
+		kind,
+		language,
+		...(runtime === undefined || runtime === null ? {} : { runtime }),
+		entrypoints: components.flatMap((component) => component.entrypoints),
+		scripts,
+		dependencies: {
+			runtime: components.flatMap(
+				(component) => component.dependencies.runtime,
+			),
+			dev: components.flatMap((component) => component.dependencies.dev),
+			internal: components.flatMap(
+				(component) => component.dependencies.internal,
+			),
+		},
+		frameworks: components.flatMap((component) => component.frameworks),
+		env: components.flatMap((component) => component.env),
+		config: {
+			keys: components.flatMap((component) => component.config.keys),
+			profiles: components.flatMap((component) => component.config.profiles),
+			basePath,
+		},
+		routes: components.flatMap((component) => component.routes),
+		database: mergeDatabaseInfo(
+			primary.database,
+			others.map((component) => component.database),
+		),
+		docs: {
+			readme,
+			files: components.flatMap((component) => component.docs.files),
+		},
+	};
+}
+
 function fallbackRootComponent(root: string): Component {
 	const name = path.basename(root) || "root";
 	return {
@@ -380,11 +550,24 @@ function assertNoAbsolutePaths(manifest: Manifest): void {
  * parsed through the schema, so callers can render it directly.
  */
 export function buildManifest(options: BuildManifestOptions): Manifest {
-	const byId = new Map<string, Component>();
+	const grouped = new Map<string, Component[]>();
 	for (const component of options.components) {
-		if (!byId.has(component.id)) {
-			byId.set(component.id, normalizeComponent(component));
+		const group = grouped.get(component.id);
+		if (group === undefined) {
+			grouped.set(component.id, [component]);
+		} else {
+			group.push(component);
 		}
+	}
+	const counts = ecosystemSourceCounts(options.files, options.components);
+	const byId = new Map<string, Component>();
+	for (const [id, group] of grouped) {
+		const primary = primaryComponentFor(group, counts);
+		const merged = mergeDuplicateComponents(
+			primary,
+			group.filter((component) => component !== primary),
+		);
+		byId.set(id, normalizeComponent(merged));
 	}
 	if (!byId.has(".")) {
 		byId.set(".", fallbackRootComponent(options.root));

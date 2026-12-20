@@ -288,6 +288,58 @@ describe("Phase 3 fidelity", () => {
 		);
 	});
 
+	it("extracts Next.js routes from src/app and src/pages", async () => {
+		const root = await makeTempDir("repospectra-next-src-");
+		try {
+			await writeFile(
+				root,
+				"package.json",
+				JSON.stringify({
+					name: "next-src-app",
+					dependencies: { next: "^16.0.0" },
+				}),
+			);
+			await writeFile(
+				root,
+				"src/app/page.tsx",
+				"export default function Page() { return null; }\n",
+			);
+			await writeFile(
+				root,
+				"src/app/api/health/route.ts",
+				"export async function GET() { return new Response('ok'); }\n",
+			);
+			await writeFile(
+				root,
+				"src/pages/about.tsx",
+				"export default function About() { return null; }\n",
+			);
+			await writeFile(
+				root,
+				"src/pages/api/items.ts",
+				"export default function handler() {}\n",
+			);
+
+			const { manifest, stderr } = await scanJson(root);
+			assert.equal(stderr, "");
+			assert.deepEqual(
+				component(manifest, ".").routes.map((item) => [
+					item.method,
+					item.path,
+					item.framework,
+				]),
+				[
+					["GET", "/", "next"],
+					["GET", "/about", "next"],
+					["GET", "/api/health", "next"],
+					["ALL", "/api/items", "next"],
+				],
+			);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
 	it("extracts Express routes from a dependency-gated package", async () => {
 		const { manifest } = await scanJson(path.join(fixturesDir, "node-express"));
 		assert.deepEqual(

@@ -102,6 +102,13 @@ export function isTestSource(relativePath: string): boolean {
 	return /_test\.rs$/i.test(relativePath);
 }
 
+export function isTestOrBenchSource(relativePath: string): boolean {
+	if (/(^|\/)(?:tests?|benches)\//.test(relativePath)) {
+		return true;
+	}
+	return /_test\.rs$/i.test(relativePath);
+}
+
 export function isRustSource(relativePath: string): boolean {
 	return relativePath.toLowerCase().endsWith(".rs");
 }

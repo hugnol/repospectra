@@ -308,11 +308,86 @@ function scanAnnotations(
 	return annotations;
 }
 
+function buildBracePairs(mask: string): Map<number, number> {
+	const pairs = new Map<number, number>();
+	const stack: number[] = [];
+	for (let index = 0; index < mask.length; index += 1) {
+		const character = mask[index];
+		if (character === "{") {
+			stack.push(index);
+		} else if (character === "}") {
+			const open = stack.pop();
+			if (open !== undefined) {
+				pairs.set(open, index);
+			}
+		}
+	}
+	return pairs;
+}
+
+function isMaskWhitespace(character: string | undefined): boolean {
+	return (
+		character === " " ||
+		character === "\t" ||
+		character === "\n" ||
+		character === "\r"
+	);
+}
+
+function isModifierTokenChar(character: string | undefined): boolean {
+	return character !== undefined && /[\w$-]/.test(character);
+}
+
+function collectClassAnnotations(
+	mask: string,
+	keywordStart: number,
+	annotationByEnd: ReadonlyMap<number, AnnotationInfo>,
+): AnnotationInfo[] {
+	const classAnnotations: AnnotationInfo[] = [];
+	let boundary = keywordStart;
+	while (boundary > 0) {
+		let cursor = boundary;
+		while (cursor > 0 && isMaskWhitespace(mask[cursor - 1])) {
+			cursor -= 1;
+		}
+		if (cursor === 0) {
+			break;
+		}
+		const annotation = annotationByEnd.get(cursor);
+		if (annotation !== undefined) {
+			classAnnotations.unshift(annotation);
+			boundary = annotation.start;
+			continue;
+		}
+		let tokenStart = cursor;
+		while (tokenStart > 0 && isModifierTokenChar(mask[tokenStart - 1])) {
+			tokenStart -= 1;
+		}
+		const first = mask[tokenStart];
+		if (
+			tokenStart === cursor ||
+			first === undefined ||
+			!/[A-Za-z_]/.test(first)
+		) {
+			break;
+		}
+		boundary = tokenStart;
+	}
+	return classAnnotations;
+}
+
 function findClasses(
 	mask: string,
 	annotations: readonly AnnotationInfo[],
 ): ClassInfo[] {
 	const classes: ClassInfo[] = [];
+	const bracePairs = buildBracePairs(mask);
+	const annotationByEnd = new Map<number, AnnotationInfo>();
+	for (const annotation of annotations) {
+		if (!annotationByEnd.has(annotation.end)) {
+			annotationByEnd.set(annotation.end, annotation);
+		}
+	}
 	const matcher = /\bclass\s+([A-Za-z_$][\w$]*)/g;
 	for (const match of mask.matchAll(matcher)) {
 		const keywordStart = match.index ?? 0;
@@ -325,39 +400,17 @@ function findClasses(
 		if (bodyStart === -1) {
 			continue;
 		}
-		let depth = 0;
-		let bodyEnd = mask.length - 1;
-		for (let cursor = bodyStart; cursor < mask.length; cursor += 1) {
-			const character = mask[cursor];
-			if (character === "{") {
-				depth += 1;
-			} else if (character === "}") {
-				depth -= 1;
-				if (depth === 0) {
-					bodyEnd = cursor;
-					break;
-				}
-			}
-		}
+		const bodyEnd = bracePairs.get(bodyStart) ?? mask.length - 1;
 
 		// Walk backwards over annotations that are separated from the class
-		// keyword only by whitespace/modifiers. Using the previous statement
-		// boundary is not enough because annotation arguments can themselves
-		// contain `{` (e.g. `@GetMapping({"/a", "/b"})`).
-		const classAnnotations: AnnotationInfo[] = [];
-		let boundary = keywordStart;
-		for (let index = annotations.length - 1; index >= 0; index -= 1) {
-			const annotation = annotations[index];
-			if (annotation === undefined || annotation.end > boundary) {
-				continue;
-			}
-			const gap = mask.slice(annotation.end, boundary);
-			if (!/^\s*(?:[A-Za-z_][\w-]*\s*)*$/.test(gap)) {
-				break;
-			}
-			classAnnotations.unshift(annotation);
-			boundary = annotation.start;
-		}
+		// keyword only by whitespace/modifiers. Annotation arguments can contain
+		// `{` (e.g. `@GetMapping({"/a", "/b"})`), so classes are matched by
+		// precomputed brace pairs rather than by first/last brace heuristics.
+		const classAnnotations = collectClassAnnotations(
+			mask,
+			keywordStart,
+			annotationByEnd,
+		);
 
 		classes.push({
 			name,

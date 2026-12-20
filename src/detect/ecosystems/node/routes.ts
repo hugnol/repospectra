@@ -8,6 +8,7 @@ import {
 import { FileTooLargeError } from "../../files.ts";
 import { compareStrings, createOwnership, joinPath } from "../../ownership.ts";
 import type { DetectorContext } from "../../registry.ts";
+import { isNodeNonProductSource } from "./common.ts";
 import { type PackageJson, packageDependencyNames } from "./package-json.ts";
 
 /**
@@ -731,10 +732,7 @@ async function extractNextRoutes(
 	cache: Map<string, string | null>,
 ): Promise<Route[]> {
 	const prefix = component.dir === "." ? "" : `${component.dir}/`;
-	if (
-		!relativePath.startsWith(`${prefix}app/`) &&
-		!relativePath.startsWith(`${prefix}pages/`)
-	) {
+	if (!relativePath.startsWith(prefix)) {
 		return [];
 	}
 	const extension = extensionOf(relativePath);
@@ -742,7 +740,16 @@ async function extractNextRoutes(
 		return [];
 	}
 	const componentRelative = relativePath.slice(prefix.length);
-	const segments = componentRelative.split("/");
+	let segments = componentRelative.split("/");
+	if (
+		segments[0] === "src" &&
+		(segments[1] === "app" || segments[1] === "pages")
+	) {
+		segments = segments.slice(1);
+	}
+	if (segments[0] !== "app" && segments[0] !== "pages") {
+		return [];
+	}
 	const basename = segments[segments.length - 1] ?? "";
 	const stem = basename.slice(0, -extension.length);
 
@@ -864,7 +871,9 @@ export async function detectRoutes(
 
 	for (const component of components) {
 		const routes: Route[] = [];
-		const ownedPaths = ownedByComponent.get(component.id) ?? [];
+		const ownedPaths = (ownedByComponent.get(component.id) ?? []).filter(
+			(relativePath) => !isNodeNonProductSource(relativePath),
+		);
 		const fallbackFramework = componentFramework(component.pkg);
 
 		if (fallbackFramework !== null) {

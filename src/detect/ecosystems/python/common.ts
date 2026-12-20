@@ -107,10 +107,41 @@ export function isNoiseDirectory(relativePath: string): boolean {
 }
 
 export function isTestSource(relativePath: string): boolean {
-	if (/(^|\/)(?:tests?|testing)\//.test(relativePath)) {
+	const directory = relativePath.split("/").slice(0, -1);
+	if (
+		directory.some(
+			(segment) =>
+				/^(?:tests?|testing)$/i.test(segment) ||
+				/(?:^|[-_])tests?$/i.test(segment) ||
+				/\dtests?$/i.test(segment),
+		)
+	) {
 		return true;
 	}
 	return /(^|\/)(?:test_[\w]+|[\w]+_test|conftest)\.py$/i.test(relativePath);
+}
+
+const DOCUMENTATION_OR_EXAMPLE_DIRECTORIES = new Set([
+	"docs",
+	"doc",
+	"docs_src",
+	"examples",
+	"example",
+	"samples",
+	"sample",
+	"demos",
+	"demo",
+	"benchmarks",
+	"benchmark",
+]);
+
+export function isDocumentationOrExampleSource(relativePath: string): boolean {
+	return relativePath
+		.split("/")
+		.slice(0, -1)
+		.some((segment) =>
+			DOCUMENTATION_OR_EXAMPLE_DIRECTORIES.has(segment.toLowerCase()),
+		);
 }
 
 export function isPythonSource(relativePath: string): boolean {
@@ -119,6 +150,19 @@ export function isPythonSource(relativePath: string): boolean {
 
 export function isDeniedBuildPath(relativePath: string): boolean {
 	return /(^|\/)(?:\.env(?:\.|$)|credentials|secrets)/i.test(relativePath);
+}
+
+export function isRequirementsFile(relativePath: string): boolean {
+	if (
+		isNoiseDirectory(relativePath) ||
+		isDeniedBuildPath(relativePath) ||
+		isTestSource(relativePath) ||
+		isDocumentationOrExampleSource(relativePath)
+	) {
+		return false;
+	}
+	const basename = path.posix.basename(relativePath).toLowerCase();
+	return /^requirements(?:[-_.][a-z0-9._-]+)?\.txt$/.test(basename);
 }
 
 export async function readOptionalText(

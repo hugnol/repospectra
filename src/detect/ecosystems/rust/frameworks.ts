@@ -97,7 +97,11 @@ export function inferDatabaseEngine(facts: CrateFacts): string | null {
 			engines.add(crateEngine);
 		}
 		const features = featuresFor(facts, dependency);
-		if (dependency.name === "sqlx" || dependency.name === "diesel") {
+		if (
+			dependency.name === "sqlx" ||
+			dependency.name === "diesel" ||
+			dependency.name === "diesel-async"
+		) {
 			if (features.has("postgres") || features.has("postgresql")) {
 				engines.add("postgresql");
 			}

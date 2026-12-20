@@ -16,9 +16,11 @@ import {
 	dirOf,
 	fileBelongsToDir,
 	isDeniedBuildPath,
+	isDocumentationOrExampleSource,
 	isNoiseDirectory,
 	isPythonSource,
 	isRecord,
+	isRequirementsFile,
 	isTestSource,
 	normalizeDir,
 	readOptionalText,
@@ -399,14 +401,6 @@ function requirementScope(relativePath: string): "runtime" | "dev" {
 		: "runtime";
 }
 
-function isRequirementFile(relativePath: string): boolean {
-	if (isNoiseDirectory(relativePath) || isDeniedBuildPath(relativePath)) {
-		return false;
-	}
-	const basename = path.posix.basename(relativePath).toLowerCase();
-	return /^requirements(?:[-_.][a-z0-9._-]+)?\.txt$/.test(basename);
-}
-
 function readRequirementLines(text: string): string[] {
 	const lines = text
 		.replace(/\\\r?\n/g, " ")
@@ -669,7 +663,8 @@ export async function parsePython(
 			(relativePath) =>
 				isPythonSource(relativePath) &&
 				!isNoiseDirectory(relativePath) &&
-				!isDeniedBuildPath(relativePath),
+				!isDeniedBuildPath(relativePath) &&
+				!isDocumentationOrExampleSource(relativePath),
 		);
 		if (factsByDir.size > 0 || hasPythonSource) {
 			factsByDir.set(".", createSyntheticFacts("."));
@@ -681,7 +676,7 @@ export async function parsePython(
 	const dirs = [...factsByDir.keys()].sort(compareStrings);
 	const ownerOf = createOwnership(dirs);
 	const requirementPaths = context.files.paths
-		.filter(isRequirementFile)
+		.filter(isRequirementsFile)
 		.sort(compareStrings);
 	for (const relativePath of requirementPaths) {
 		const owner = ownerOf(relativePath);
@@ -750,6 +745,7 @@ export function hasPythonFilesUnder(
 		(relativePath) =>
 			fileBelongsToDir(relativePath, dir) &&
 			isPythonSource(relativePath) &&
-			!isTestSource(relativePath),
+			!isTestSource(relativePath) &&
+			!isDocumentationOrExampleSource(relativePath),
 	);
 }

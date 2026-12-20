@@ -148,7 +148,11 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
   - Component dependencies dedupe by name first-seen; system frameworks keep
     first occurrence by name (components before hints); system databases keep
     first distinct engine/orm pair (components before hints).
-  - Component duplicate ids keep the first occurrence.
+  - Contributions with the same component id/path (for example a root
+    `package.json` plus `pyproject.toml`) are merged by the builder rather than
+    dropping later ecosystems. The primary ecosystem is chosen by deepest-owned
+    product source-file count, then language/kind strength and detector order;
+    supporting fields are unioned with the existing normalization rules.
 - `--strict` drops only items with `basis: "heuristic"` and `confidence:
   "low"` (currently routes and env names). It does not drop tables, medium/high
   confidence findings, or non-heuristic items.

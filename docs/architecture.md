@@ -129,9 +129,14 @@ third-party plugins in v1.
 `ManifestSchema`; it then asserts no absolute paths. It is the only module that
 chooses manifest array order and dedupe rules:
 
-- Components: duplicate ids keep the first occurrence; a fallback root component
-  (`id: "."`, `kind: "unknown"`, `ecosystem: "unknown"`) is synthesized when no
-  detector emitted one. Components sort by `id`.
+- Components: contributions for the same component id/path from multiple
+  ecosystems are merged instead of discarded. The primary contribution is
+  chosen deterministically by product source-file count for the component's
+  deepest-owned files, then language/kind strength and detector order; its
+  ecosystem/language/name/runtime win, while entrypoints, scripts, dependencies,
+  frameworks, env, config, routes, database facts, and docs are unioned. A
+  fallback root component (`id: "."`, `kind: "unknown"`, `ecosystem: "unknown"`)
+  is synthesized when no detector emitted one. Components sort by `id`.
 - Per component: entrypoints are unique/sorted; script keys sort
   lexicographically; dependencies dedupe by name (first occurrence wins) then
   sort by name within `runtime`, `dev`, `internal`; frameworks dedupe by

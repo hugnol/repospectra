@@ -24,6 +24,7 @@ import {
 	isBuildNoiseDirectory,
 	isDeniedBuildPath,
 	isRustSource,
+	isTestOrBenchSource,
 	isTestSource,
 	readOptionalText,
 	uniqueSorted,
@@ -198,7 +199,7 @@ export async function detectRust(
 			.filter(
 				(relativePath) =>
 					isMigrationSql(relativePath) &&
-					!isTestSource(relativePath) &&
+					!isTestOrBenchSource(relativePath) &&
 					!isBuildNoiseDirectory(relativePath) &&
 					!isDeniedBuildPath(relativePath),
 			)

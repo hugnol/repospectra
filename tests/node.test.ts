@@ -14,6 +14,7 @@ import {
 	fixturesDir,
 	makeTempDir,
 	removeTempDir,
+	runCli,
 	writeFile,
 } from "./support.ts";
 
@@ -311,6 +312,185 @@ describe("node detector", () => {
 
 			const { manifest } = await buildManifestFromRoot(root);
 			assert.deepEqual(manifest.system.packageManagers, ["npm", "yarn"]);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
+	it("uses a root index.js entrypoint and classifies legacy packages as libraries", async () => {
+		const root = await makeTempDir("repospectra-legacy-entry-");
+		try {
+			await writeFile(
+				root,
+				"package.json",
+				JSON.stringify({ name: "legacy-lib", version: "1.0.0" }),
+			);
+			await writeFile(root, "index.js", "module.exports = () => 1;\n");
+
+			const { manifest } = await buildManifestFromRoot(root);
+			const component = manifest.components[0];
+			assert.ok(component);
+			assert.equal(component.kind, "library");
+			assert.deepEqual(component.entrypoints, ["index.js"]);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
+	it("skips test, example, benchmark, doc, and build sources for routes, env, and database", async () => {
+		const root = await makeTempDir("repospectra-node-noise-");
+		try {
+			await writeFile(
+				root,
+				"package.json",
+				JSON.stringify({
+					name: "noise-app",
+					dependencies: {
+						express: "^5.0.0",
+						"drizzle-orm": "^0.44.0",
+						pg: "^8.16.0",
+					},
+				}),
+			);
+			const route = (routePath: string) =>
+				`const express = require("express");\nconst app = express();\napp.get("${routePath}", (req, res) => res.send("ok"));\n`;
+			await writeFile(
+				root,
+				"src/app.js",
+				`${route("/real")}const real = process.env.REAL_ENV;\n`,
+			);
+			await writeFile(
+				root,
+				"test/app.test.js",
+				`${route("/test-route")}const test = process.env.TEST_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"src/colocated.test.ts",
+				`${route("/colocated-test")}const test = process.env.COLOCATED_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"examples/demo.js",
+				`${route("/example-route")}const demo = process.env.DEMO_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"benchmarks/bench.js",
+				`${route("/bench-route")}const bench = process.env.BENCH_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"docs/snippet.js",
+				`${route("/docs-route")}const docs = process.env.DOCS_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"dist/bundle.js",
+				`${route("/dist-route")}const built = process.env.DIST_SECRET;\n`,
+			);
+			await writeFile(
+				root,
+				"src/schema.ts",
+				'export const users = pgTable("real_users", {});\n',
+			);
+			await writeFile(
+				root,
+				"examples/schema.ts",
+				'export const demo = pgTable("example_users", {});\n',
+			);
+			await writeFile(
+				root,
+				"examples/migrations/0001.sql",
+				"CREATE TABLE example_table (id INTEGER);\n",
+			);
+			await writeFile(
+				root,
+				"test/migrations/0001.sql",
+				"CREATE TABLE test_table (id INTEGER);\n",
+			);
+
+			const { manifest } = await buildManifestFromRoot(root);
+			const component = manifest.components[0];
+			assert.ok(component);
+			assert.deepEqual(
+				component.routes.map((item) => item.path),
+				["/real"],
+			);
+			assert.deepEqual(
+				component.env.map((item) => item.name),
+				["REAL_ENV"],
+			);
+			assert.equal(component.database?.engine, "postgresql");
+			assert.equal(component.database?.orm, "drizzle");
+			assert.deepEqual(
+				component.database?.tables.map((table) => table.name),
+				["real_users"],
+			);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
+	it("gates Node routes, database, env, and docs via detector flags", async () => {
+		const root = await makeTempDir("repospectra-node-flags-");
+		try {
+			await writeFile(
+				root,
+				"package.json",
+				JSON.stringify({
+					name: "flags-app",
+					dependencies: {
+						express: "^5.0.0",
+						"drizzle-orm": "^0.44.0",
+						pg: "^8.16.0",
+					},
+				}),
+			);
+			await writeFile(root, "README.md", "# Docs fixture\n\nDescription.\n");
+			await writeFile(
+				root,
+				"src/app.js",
+				`const express = require("express");
+const app = express();
+app.get("/hidden", (req, res) => res.send(process.env.HIDDEN_ENV));
+`,
+			);
+			await writeFile(
+				root,
+				"src/schema.ts",
+				'export const users = pgTable("hidden_users", {});\n',
+			);
+			await writeFile(root, ".env.example", "HIDDEN_ENV=value\n");
+			await writeFile(
+				root,
+				"repospectra.config.json",
+				JSON.stringify({
+					detectors: {
+						routes: false,
+						database: false,
+						config: false,
+						docs: false,
+					},
+				}),
+			);
+
+			const result = await runCli([
+				"scan",
+				root,
+				"--format",
+				"json",
+				"--stdout",
+			]);
+			assert.equal(result.code, 0, result.stderr);
+			const manifest = JSON.parse(result.stdout) as Manifest;
+			const component = manifest.components[0];
+			assert.ok(component);
+			assert.deepEqual(component.routes, []);
+			assert.equal(component.database, null);
+			assert.deepEqual(component.env, []);
+			assert.deepEqual(component.docs, { readme: null, files: [] });
+			assert.equal(manifest.system.description, null);
 		} finally {
 			await removeTempDir(root);
 		}

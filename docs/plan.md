@@ -747,6 +747,7 @@ node ~/Projects/repospectra/dist/cli.js scan .
 | 4b Python/Go/Rust | complete (2026-12-18) | polyglot | `docs/handoffs/phase-4b.md` |
 | 5 Docs & smoke | complete (2026-12-18) | docs | `docs/handoffs/phase-5.md` |
 | 6 Smoke hardening | complete (2026-12-18) | smoke | `docs/handoffs/phase-6.md` |
+| 7 Hardening corpus | complete (2026-12-20) | hardening | `docs/handoffs/phase-7.md` |
 
 ---
 

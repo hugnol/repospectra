@@ -36,10 +36,13 @@ contract and ownership rules.
   `null` for symlinks and binary files (NUL bytes), and throw
   `FileTooLargeError` above `maxFileBytes`. Essential malformed manifests are
   fatal; malformed optional files warn on stderr and are skipped.
-- Detectors skip test sources and common build/noise directories where
-  appropriate (for example `venv`, `testdata`, `target`, `vendor`,
-  `node_modules`, test paths, and denied build paths), gated by per-ecosystem
-  helpers.
+- Detectors skip test sources, documentation/example/benchmark fixtures, and
+  common build/noise directories where appropriate (for example `venv`,
+  `testdata`, `target`, `vendor`, `node_modules`, test paths, and denied build
+  paths), gated by per-ecosystem helpers. Node/Python/Rust also skip product
+  extraction from tests, docs/examples, fixtures, and benchmark trees so sample
+  apps in framework repositories do not become the scanned system's routes,
+  tables, or env names.
 - Non-Node detectors cap routes at 200 per component with a warning; docs files
   are capped at 100 per component; Markdown display caps long lists (top 10
   runtime deps, 10 docs paths). Node route extraction has no separate cap.
@@ -159,8 +162,8 @@ and always parsed for names only.
   `{ packages }`), expanded against indexed `package.json` paths. A root with
   workspaces is `workspace-root`; single packages classify by kind rules
   (tool with `bin`, application with server/UI scripts or frameworks, library
-  with entry fields, else unknown). A synthetic root is added when manifests
-  exist only in subdirectories.
+  with entry fields or an existing entrypoint file, else unknown). A synthetic
+  root is added when manifests exist only in subdirectories.
 - Package managers: declared `packageManager` string, else inferred from
   lockfiles/workspace (`pnpm`, `npm`, `yarn`, `bun`). Build systems: `turbo`,
   `nx`, `lerna` marker files.
@@ -175,9 +178,10 @@ and always parsed for names only.
   lockfiles warn and stay declared-only. Lockfiles containing multiple YAML
   documents are parsed document-by-document and importer maps merged.
 - Entrypoints: `main`/`module`/`types`, `bin` values, file-like strings in
-  `exports`, and existing `src/index.ts`/`src/index.js`/`src/main.ts`; leading
-  `./` stripped. Language per component: TS extensions → `typescript`, else JS
-  extensions → `javascript`, else `null`.
+  `exports`, and existing root `index.ts`/`index.tsx`/`index.js`/`index.mjs`/
+  `index.cjs`, `src/index.ts`/`src/index.js`, or `src/main.ts`/`src/main.js`;
+  leading `./` stripped. Language per component: TS extensions → `typescript`,
+  else JS extensions → `javascript`, else `null`.
 - Frameworks are curated dependency fingerprints (Hono, Express, Fastify, Koa,
   Nest, Next, React/Vue/Svelte/Solid, TanStack routers, Astro, Remix, Vite,
   Vitest, Jest, Playwright, Cypress, Tailwind, Electron, Expo, React Native,
@@ -187,11 +191,13 @@ and always parsed for names only.
   `app/router.use("/prefix", targetRouter)` mounts are composed across files
   (ESM default/named imports, CJS require, local and nested router mounts,
   default/named exports, re-export aliases) with cycle guards; dynamic mount
-  prefixes are skipped and Hono `.route()` composition is not modeled. Next
-  extraction requires
-  `next` in deps or `next.config.*`; App Router `page.tsx`/`route.tsx` and Pages
-  Router `pages/**` including `pages/api/**` are supported (dynamic segments →
-  `:name`, catch-all → `*`, groups/pathless `_`/`@` handling). TanStack Router
+  prefixes are skipped and Hono `.route()` composition is not modeled. Route
+  extraction skips tests, docs, examples, benchmarks, fixtures, and build
+  output (including `*.test.*`/`*.spec.*`). Next extraction requires `next` in
+  deps or `next.config.*`; App Router `app/**`/`src/app/**` (`page`/`route`
+  files) and Pages Router `pages/**`/`src/pages/**` including `pages/api/**`
+  are supported (dynamic segments → `:name`, catch-all → `*`, groups/pathless
+  `_`/`@` handling). TanStack Router
   requires `@tanstack/*-router` and scans `src/routes/**` (or `routes/**`),
   skipping `_`-prefixed/layout/`-` private/test/generated files. Limitations:
   no runtime router composition, advanced Next/TanStack conventions, or
@@ -200,6 +206,8 @@ and always parsed for names only.
 - Env: declared keys from `.env.schema`/`.env.example`; heuristics from
   `process.env`, `import.meta.env`, `Bun.env`, `Deno.env.get`/bracket static
   names (dynamic expressions ignored), `confidence: "medium"`, declared wins.
+  Heuristic extraction and database source scanning use the same non-product
+  path filter as routes.
 - Database: ORM/driver inference maps deps to drizzle/prisma/typeorm/sequelize/
   knex/kysely/mongoose/mikro-orm and engines postgresql/mysql/sqlite/mongodb/
   mssql/redis. Tables come from Drizzle helper calls (`sqliteTable`, `pgTable`,
@@ -212,6 +220,9 @@ and always parsed for names only.
 
 ### Java / Kotlin and Spring Boot (`java`)
 
+- Source scanning: annotation ranges and class bodies use linear backward
+  modifier/annotation walks and precomputed brace pairs; no unbounded gap regex
+  or brace rescans, so large files with nested annotated classes stay bounded.
 - Detection: Maven `pom.xml` (using `fast-xml-parser`) supports parent
   inheritance with cycle detection, local property interpolation, `<modules>`,
   `dependencyManagement`, locally available imported BOMs, scopes, and
@@ -276,8 +287,11 @@ and always parsed for names only.
   `[project.scripts]`/Poetry scripts, and `.python-version`. Workspace member
   patterns expand indexed manifests; local path/uv workspace sources become
   internal dependencies/edges. Requirements files attach to the deepest owning
-  component; `-r`/editable options are skipped and direct-URL requirements emit
-  only the name.
+  component; test, docs/example, and test-suite-directory requirements are
+  ignored (for example `tests/`, `docs/`, `s3tests/`). `-r`/editable options are
+  skipped and direct-URL requirements emit only the name. Entrypoints, routes,
+  env heuristics, SQLAlchemy tables, and migrations skip tests and
+  documentation/example trees (`docs/`, `docs_src/`, `examples/`, etc.).
 - Dependencies: PEP 621 optional dependency groups named dev/test/lint/docs/
   typing go to `dev`, other extras to `runtime`; Poetry `python` constraint
   skipped; internal/local workspace deps become internal edges; malformed root
@@ -353,8 +367,10 @@ and always parsed for names only.
   `env::var_os`, `env!`, `option_env!` heuristics (medium). Config keys empty.
 - Database: SQL migration tables and Diesel `table!` schema macro tables
   (targets `schema.rs`/`*/schema/*`); ORM diesel/sea-orm/sqlx; engine from
-  crate/driver and sqlx/diesel/sea-orm feature flags with priority; migration
-  tool `diesel`/`sqlx`/`sql`.
+  crate/driver and sqlx/diesel/diesel-async/sea-orm feature flags with
+  priority; migration tool `diesel`/`sqlx`/`sql`. Migration SQL is collected for
+  workspace member examples as well as library/application crates (tests and
+  benches remain skipped).
 
 ## Cross-ecosystem limitations
 

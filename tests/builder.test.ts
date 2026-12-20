@@ -6,7 +6,12 @@ import { createFileIndex } from "../src/detect/files.ts";
 import type { GitMetadata } from "../src/detect/git.ts";
 import { buildManifest } from "../src/manifest/builder.ts";
 import type { Component, Manifest } from "../src/manifest/schema.ts";
-import { fixturesDir } from "./support.ts";
+import {
+	fixturesDir,
+	makeTempDir,
+	removeTempDir,
+	writeFile,
+} from "./support.ts";
 
 const GENERATOR = { name: "repospectra", version: "0.1.0" };
 
@@ -327,6 +332,131 @@ describe("manifest builder", () => {
 			{ name: "audit", source: "m.sql", basis: "heuristic" },
 			{ name: "users", source: "a.sql", basis: "declared" },
 		]);
+	});
+
+	it("merges duplicate component ids and picks the dominant source ecosystem", async () => {
+		const root = await makeTempDir("repospectra-builder-polyglot-");
+		try {
+			await writeFile(root, "README.md", "# Polyglot\n");
+			await writeFile(root, "app/main.py", "print('x')\n");
+			await writeFile(root, "app/model.py", "class M: pass\n");
+			await writeFile(root, "web/index.js", "console.log('x')\n");
+			const config = await loadConfig({ scanRoot: root });
+			const files = await createFileIndex({
+				root,
+				ignore: config.ignore,
+				limits: config.limits,
+			});
+			const python: Component = {
+				...syntheticComponent(),
+				id: ".",
+				path: ".",
+				name: "poly-python",
+				kind: "library",
+				ecosystem: "python",
+				language: "python",
+				entrypoints: ["app/main.py"],
+				scripts: {},
+				dependencies: {
+					runtime: [{ name: "django", basis: "declared" }],
+					dev: [],
+					internal: [],
+				},
+				frameworks: [],
+				env: [
+					{
+						name: "PYTHON_ONLY",
+						source: ".env.example",
+						sensitive: false,
+						basis: "declared",
+					},
+				],
+				config: { keys: [], profiles: [], basePath: null },
+				routes: [],
+				database: null,
+				docs: { readme: "README.md", files: ["README.md"] },
+			};
+			const node: Component = {
+				...syntheticComponent(),
+				id: ".",
+				path: ".",
+				name: "poly-node",
+				kind: "unknown",
+				ecosystem: "node",
+				language: "javascript",
+				entrypoints: ["web/index.js"],
+				scripts: { test: "node --test" },
+				dependencies: {
+					runtime: [],
+					dev: [{ name: "grunt", basis: "declared" }],
+					internal: [],
+				},
+				frameworks: [],
+				env: [
+					{
+						name: "NODE_ONLY",
+						source: "web/index.js:1",
+						sensitive: false,
+						basis: "heuristic",
+						confidence: "medium",
+					},
+				],
+				config: { keys: ["cfg.key"], profiles: [], basePath: null },
+				routes: [],
+				database: {
+					engine: "sqlite",
+					orm: "drizzle",
+					migrations: null,
+					tables: [{ name: "users", source: "db.js", basis: "heuristic" }],
+				},
+				docs: { readme: null, files: ["README.md"] },
+			};
+
+			const manifest = buildManifest({
+				root,
+				git: null,
+				config,
+				files,
+				components: [node, python],
+				edges: [],
+				generator: GENERATOR,
+			});
+
+			assert.equal(manifest.components.length, 1);
+			const merged = manifest.components[0];
+			assert.ok(merged);
+			assert.equal(merged.ecosystem, "python");
+			assert.equal(merged.name, "poly-python");
+			assert.equal(merged.language, "python");
+			assert.equal(merged.kind, "library");
+			assert.deepEqual(merged.entrypoints, ["app/main.py", "web/index.js"]);
+			assert.deepEqual(merged.scripts, { test: "node --test" });
+			assert.deepEqual(
+				merged.dependencies.runtime.map((item) => item.name),
+				["django"],
+			);
+			assert.deepEqual(
+				merged.dependencies.dev.map((item) => item.name),
+				["grunt"],
+			);
+			assert.deepEqual(
+				merged.env.map((item) => item.name),
+				["NODE_ONLY", "PYTHON_ONLY"],
+			);
+			assert.deepEqual(merged.config.keys, ["cfg.key"]);
+			assert.deepEqual(merged.database, {
+				engine: "sqlite",
+				orm: "drizzle",
+				migrations: null,
+				tables: [{ name: "users", source: "db.js", basis: "heuristic" }],
+			});
+			assert.deepEqual(merged.docs, {
+				readme: "README.md",
+				files: ["README.md"],
+			});
+		} finally {
+			await removeTempDir(root);
+		}
 	});
 
 	it("rejects absolute paths in components", async () => {

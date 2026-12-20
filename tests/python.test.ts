@@ -651,4 +651,74 @@ async def health():
 			await removeTempDir(root);
 		}
 	});
+
+	it("skips documentation examples and tests for routes, entrypoints, and env", async () => {
+		const root = await makeTempDir("repospectra-python-noise-");
+		try {
+			await writeFile(
+				root,
+				"pyproject.toml",
+				`[project]
+name = "example-service"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115"]
+`,
+			);
+			const app = (routePath: string, envName: string) =>
+				`import os
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("${routePath}")
+async def handler():
+    return {"value": os.getenv("${envName}")}
+`;
+			await writeFile(root, "package/main.py", app("/api/real", "REAL_ENV"));
+			await writeFile(
+				root,
+				"docs_src/app_testing/main.py",
+				app("/docs-route", "DOCS_SECRET"),
+			);
+			await writeFile(
+				root,
+				"examples/demo/main.py",
+				app("/example-route", "EXAMPLE_SECRET"),
+			);
+			await writeFile(
+				root,
+				"tests/test_app.py",
+				app("/test-route", "TEST_SECRET"),
+			);
+			await writeFile(root, "docs/requirements.txt", "sphinx==7.0.0\n");
+			await writeFile(root, "tests/requirements.txt", "pytest==8.0.0\n");
+			await writeFile(root, "cmd/s3tests/requirements.txt", "boto3==1.0.0\n");
+
+			const { manifest, stderr } = await scanJson(root);
+			assert.equal(stderr, "");
+			const rootComponent = component(manifest, ".");
+			assert.equal(rootComponent.kind, "application");
+			assert.deepEqual(rootComponent.entrypoints, ["package/main.py"]);
+			assert.deepEqual(
+				rootComponent.dependencies.runtime.map((item) => item.name),
+				["fastapi"],
+			);
+			assert.deepEqual(
+				rootComponent.routes.map((item) => item.path),
+				["/api/real"],
+			);
+			assert.deepEqual(
+				rootComponent.env.map((item) => item.name),
+				["REAL_ENV"],
+			);
+			assert.deepEqual(
+				rootComponent.frameworks.map((item) => item.name),
+				["fastapi"],
+			);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
 });
