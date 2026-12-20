@@ -1,34 +1,56 @@
 # Releasing repospectra
 
 Releases are published to public npm as `repospectra` by the tag-triggered
-GitHub Actions workflow in `.github/workflows/release.yml`.
+GitHub Actions workflow in `.github/workflows/release.yml`. The workflow uses
+npm Trusted Publishing (GitHub Actions OIDC) and skips publishing when the
+package version already exists on npm.
 
 ## One-time setup
 
-1. Confirm the npm package name is available and your maintainer account has
-   publish access:
+1. Confirm the package exists and your npm maintainer account has publish
+   access:
 
    ```bash
    npm view repospectra version
    ```
 
-   A `404`/not-found response means the name is available. If the name is no
-   longer available, switch to a scoped package before updating docs and the
-   release workflow.
+2. On npmjs.com, open the `repospectra` package → **Settings → Trusted
+   publishing** → **Add trusted publisher** → **GitHub Actions** and configure:
+   - Organization or user: `hugnol`
+   - Repository: `repospectra`
+   - Workflow filename: `release.yml`
+   - Environment name: leave blank
+   - Allowed actions: allow direct **`npm publish`**
 
-2. Add a repository secret named `NPM_TOKEN` under **Settings → Secrets and
-   variables → Actions**. Use an npm automation/granular token with publish
-   rights for `repospectra` (and 2FA bypass appropriate for CI publishing).
+3. Do **not** add a long-lived `NPM_TOKEN` secret or a 2FA-bypass automation
+   token. The release workflow has `id-token: write` and publishes with OIDC.
 
-3. Ensure the repository has GitHub Actions enabled for tags.
+4. Ensure GitHub Actions is enabled for tags.
+
+> npm requires a newly created trusted publisher configuration to complete its
+> first successful trusted-publish within 2 days. If the configuration expires
+> before the next release, delete and recreate it when preparing that release.
+
+## First release bootstrap
+
+Trusted Publishing cannot create a package that does not yet exist, so the very
+first version (`0.1.0`) is published interactively with a security key/2FA:
+
+```bash
+npm login --auth-type=web
+npm whoami
+npm publish --access public
+```
+
+The release workflow skips publishing when the version is already on npm, so
+the `v0.1.0` tag can be pushed afterward without requiring a token.
 
 ## Release preflight
 
 1. Confirm the working tree is clean and `main` is up to date with the release
    commit.
 2. Set the version in `package.json` and ensure there is a matching heading in
-   `CHANGELOG.md` (for example `## [0.1.0] - 2026-12-20`). For the first release,
-   keep `0.1.0`.
+   `CHANGELOG.md` (for example `## [0.1.1] - 2026-12-21`).
 3. Update CI template pins in `docs/integrations.md` and `examples/ci/` if the
    release version changed.
 4. Run the local verification:
@@ -51,7 +73,7 @@ GitHub Actions workflow in `.github/workflows/release.yml`.
    ```bash
    mkdir -p /tmp/opencode/release-pack
    pnpm pack --pack-destination /tmp/opencode/release-pack
-   tar -tzf /tmp/opencode/release-pack/repospectra-0.1.0.tgz
+   tar -tzf /tmp/opencode/release-pack/repospectra-0.1.1.tgz
    ```
 
 ## Tag and publish
@@ -59,14 +81,15 @@ GitHub Actions workflow in `.github/workflows/release.yml`.
 1. Create and push an annotated tag matching `package.json` exactly:
 
    ```bash
-   git tag -a v0.1.0 -m "repospectra v0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.1.1 -m "repospectra v0.1.1"
+   git push origin v0.1.1
    ```
 
 2. Watch the **Release** workflow. It verifies `v<version>` matches
    `package.json`, runs lint/typecheck/test/build, packs and smoke-tests the
-   exact tarball, publishes it with provenance, and verifies the published
-   version with `npm view`.
+   exact tarball, publishes it with Trusted Publishing/provenance when that
+   version is not already on npm, and verifies the published version with
+   `npm view`. If the version is already published, the publish step is skipped.
 
 3. Create or update the GitHub release from the tag and summarize the
    corresponding `CHANGELOG.md` section.

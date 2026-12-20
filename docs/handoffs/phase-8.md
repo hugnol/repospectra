@@ -32,8 +32,8 @@ tag-triggered publishing. No manifest schema or renderer changes.
   20/22/24 runtime jobs install and smoke the tarball instead of invoking
   `dist/cli.js` directly. `.github/workflows/release.yml` verifies the `v*` tag
   matches `package.json`, runs checks, packs/smokes the exact tarball, publishes
-  with provenance/public access via `NPM_TOKEN`, and verifies the published
-  version.
+  with npm Trusted Publishing (GitHub Actions OIDC) and provenance when the
+  version is not already on npm, and verifies the published version.
 - **Docs/templates:** added `docs/integrations.md`, `RELEASING.md`, and
   `examples/ci/{azure-pipelines,github-actions,gitlab-ci}.yml`; updated README
   install/usage/hook/stack docs, configuration, architecture, testing,
@@ -70,10 +70,14 @@ tag-triggered publishing. No manifest schema or renderer changes.
 
 ## Known limitations / next steps
 
-- No npm publish or git tag has been performed. Public npm name availability and
-  the `NPM_TOKEN` repository secret must be confirmed before pushing `v0.1.0`.
-- The release workflow currently uses `NPM_TOKEN`; switching to npm trusted
-  publishing/OIDC can be done after initial publication.
+- `repospectra@0.1.0` was published manually on 2026-12-20 with interactive
+  security-key 2FA. The `v0.1.0` git tag/GitHub release and post-publish
+  verification remain.
+- The release workflow now uses npm Trusted Publishing/OIDC with no long-lived
+  token and skips publish when the target version already exists. Configure the
+  GitHub Actions trusted publisher on npmjs.com before the next trusted release
+  (new trusted-publisher configurations must complete their first trusted
+  publish within 2 days or be recreated).
 - Stack presets gate ecosystem detectors only; shared extractors keep their
   config values and Helm enrichment remains under the `config` flag.
 - Native hook scripts require a POSIX `sh` (available via Git Bash on Windows).

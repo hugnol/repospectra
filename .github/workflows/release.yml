@@ -65,9 +65,19 @@ jobs:
           TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
           node scripts/smoke-package.mjs "$TARBALL"
 
-      - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Check whether version is already published
+        id: published
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "repospectra@$VERSION" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+            echo "repospectra@$VERSION is already published; skipping npm publish."
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npm with Trusted Publishing
+        if: steps.published.outputs.already_published != 'true'
         run: |
           TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
           npm publish "$TARBALL" --provenance --access public --registry https://registry.npmjs.org
