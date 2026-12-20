@@ -124,6 +124,8 @@ stable.
 
 ## Pull requests and commits
 
+- Create a focused topic branch from `main` and open a pull request; do not
+  push changes directly to `main`.
 - Keep changes focused and scoped; avoid unrelated refactors in the same pull
   request.
 - Include tests for behavior changes and update docs where relevant.
