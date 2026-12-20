@@ -58,9 +58,11 @@ describe("cli", () => {
 		assert.match(stdout, /Usage:/);
 		assert.match(stdout, /\bscan\b/);
 		assert.match(stdout, /\binit\b/);
+		assert.match(stdout, /\bhook\b/);
 		assert.match(stdout, /\bvalidate\b/);
 		for (const flag of [
 			"--format",
+			"--stack",
 			"--out",
 			"--stdout",
 			"--timestamp",

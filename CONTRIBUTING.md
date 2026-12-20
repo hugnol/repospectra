@@ -34,11 +34,12 @@ details.
 Run the relevant checks before opening a pull request:
 
 ```bash
-pnpm format      # biome check --write .
-pnpm lint        # biome check .
-pnpm typecheck   # tsc --noEmit
-pnpm test        # node --test
-pnpm build       # tsdown -> dist/cli.js
+pnpm format        # biome check --write .
+pnpm lint          # biome check .
+pnpm typecheck     # tsc --noEmit
+pnpm test          # node --test
+pnpm build         # tsdown -> dist/cli.js
+pnpm smoke:package # pack, inspect, and smoke the installed CLI offline
 ```
 
 - Run an individual test file with `node --test tests/<name>.test.ts`.

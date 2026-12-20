@@ -10,16 +10,17 @@ and this project adheres to
 
 Nothing yet.
 
-## [0.1.0] - 2026-12-18
+## [0.1.0] - 2026-12-20
 
 Initial release.
 
 ### Added
 
 - Standalone TypeScript ESM CLI with `scan` (JSON/Markdown output, `--format`,
-  `--out`, `--stdout`, `--check`, `--timestamp`, `--strict`, limit overrides),
-  `init` (safe default config creation with `--force`), and `validate` (strict
-  schema, referential integrity, and path checks).
+  `--stack`, `--out`, `--stdout`, `--check`, `--timestamp`, `--strict`, limit
+  overrides), `init` (default config creation with `--stack` and `--force`),
+  `hook install`/`hook uninstall` (managed pre-commit hook support), and
+  `validate` (strict schema, referential integrity, and path checks).
 - Strict configuration with default `repospectra.config.json`, include/ignore
   scoping, file limits, predefined system identity overrides, and derived
   identity metadata from Git remotes, root package metadata, README content,
@@ -34,16 +35,43 @@ Initial release.
 - Deterministic JSON and Markdown renderers producing `repospectra.json` and
   `repospectra.md`, with relative POSIX paths, stable ordering, and no
   timestamps by default.
+- Workflow integration kit: stack presets (`scan --stack`, `init --stack`),
+  managed pre-commit hook installer, local/CI usage guide, and copyable Azure
+  Pipelines, GitHub Actions, and GitLab CI templates under `examples/ci/`.
+- Release tooling: packed-package smoke (`pnpm smoke:package`), CI runtime jobs
+  that install and test the packed tarball on Node 20/22/24, and a tag-triggered
+  npm publish workflow with provenance plus `RELEASING.md`.
 - Security hardening: deny-listed secret-bearing files are never read,
   deterministic best-effort redaction of secret-like values, sentinel leak
   checks, and diagnostics/warnings written only to stderr.
-- Test suite covering config, file indexing, Git metadata, builder, detectors,
-  Helm, renderers, validation, CLI behavior, and security, plus fixtures for
-  each supported ecosystem and golden snapshots under
-  `tests/golden/node-full-monorepo/` regenerated with `UPDATE_GOLDEN=1 node --test tests/golden.test.ts`.
+- Real-world hardening corpus and cross-stack regression matrix covering legacy
+  and modern repositories, plus fixtures for each supported ecosystem and golden
+  snapshots under `tests/golden/node-full-monorepo/` regenerated with
+  `UPDATE_GOLDEN=1 node --test tests/golden.test.ts`.
 - Repository documentation and contributor conventions, including
-  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, and
-  `.gitattributes`.
+  `CONTRIBUTING.md`, `RELEASING.md`, `docs/integrations.md`,
+  `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, and `.gitattributes`.
+
+### Changed
+
+- Duplicate component contributions for the same directory are merged instead
+  of first-detector-wins, preserving polyglot repository facts and selecting a
+  primary ecosystem by deepest-owned source counts.
+- Node/TypeScript/JavaScript, Python, and Rust product extraction ignores
+  tests, docs/examples, fixtures, benchmarks, and build output where
+  appropriate; Python also ignores test/docs requirement files.
+- Next.js route extraction supports both root and `src/` App/Pages Router trees.
+- Rust infers `diesel-async` engines and collects migrations for workspace
+  member examples while keeping tests/benches excluded.
+- Added legacy Node root `index.*` entrypoint detection and library
+  classification.
+
+### Fixed
+
+- Eliminated Java class-annotation regex backtracking and repeated brace scans
+  that could hang on large nested-class source files.
+- Prevented docs/test/example sources from polluting routes, env names,
+  requirements, and database tables in real-world repositories.
 
 [Unreleased]: https://github.com/hugnol/repospectra/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/hugnol/repospectra/releases/tag/v0.1.0

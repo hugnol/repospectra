@@ -15,6 +15,11 @@ import { createFileIndex } from "./detect/files.ts";
 import { createGitClient } from "./detect/git.ts";
 import { runDetection } from "./detect/pipeline.ts";
 import type { DetectorContext } from "./detect/registry.ts";
+import {
+	HookError,
+	installPreCommitHook,
+	uninstallPreCommitHook,
+} from "./hooks.ts";
 import { buildManifest } from "./manifest/builder.ts";
 import type { Manifest } from "./manifest/schema.ts";
 import {
@@ -22,6 +27,11 @@ import {
 	validateManifest,
 } from "./manifest/validate.ts";
 import { getRenderer, listFormats } from "./render/index.ts";
+import {
+	applyStackSelection,
+	parseStackList,
+	type StackSelection,
+} from "./stacks.ts";
 import { PathOutsideRootError, resolveInsideRoot } from "./util/paths.ts";
 import { redact } from "./util/redact.ts";
 
@@ -31,7 +41,9 @@ const HELP = `repospectra ${VERSION}
 
 Usage:
   repospectra scan [dir] [options]
-  repospectra init [dir] [--force]
+  repospectra init [dir] [--stack <list>] [--force]
+  repospectra hook install [dir] [--force]
+  repospectra hook uninstall [dir]
   repospectra validate <file>
   repospectra --version
   repospectra --help
@@ -39,6 +51,7 @@ Usage:
 Commands:
   scan      Scan a repository and write the manifest (JSON + Markdown by default)
   init      Create a default repospectra.config.json
+  hook      Install or remove a managed pre-commit hook
   validate  Validate a manifest file (exit 2 on invalid input)
 
 Global options:
@@ -49,6 +62,8 @@ Scan options:
   --config <file>       Config file (default: repospectra.config.json in scan root)
   --format <list>       Comma-separated output formats, in output order
                         (default: the config's output files)
+  --stack <list>        Ecosystem stacks to scan (all, node, java, python, go, rust);
+                        repeatable or comma-separated; overrides ecosystem flags
   --out <path>          Write one format to a single path, relative to the scan root
   --stdout              Print rendered output to stdout and skip all file writes
   --timestamp           Include generatedAt in the manifest
@@ -58,7 +73,11 @@ Scan options:
   --max-file-bytes <n>  Override the maximum file size for this run
 
 Init options:
+  --stack <list>        Enable only the selected ecosystem stacks (default: all)
   --force               Overwrite an existing config file
+
+Hook options:
+  --force               Overwrite an existing non-managed pre-commit hook (install only)
 
 Exit codes:
   0 success
@@ -76,6 +95,7 @@ interface ScanOptions {
 	dir?: string;
 	config?: string;
 	formats?: string[];
+	stacks?: StackSelection;
 	out?: string;
 	stdout: boolean;
 	timestamp: boolean;
@@ -87,6 +107,14 @@ interface ScanOptions {
 }
 
 interface InitOptions {
+	dir?: string;
+	stacks?: StackSelection;
+	force: boolean;
+	help: boolean;
+}
+
+interface HookOptions {
+	action?: "install" | "uninstall";
 	dir?: string;
 	force: boolean;
 	help: boolean;
@@ -119,6 +147,19 @@ function parseFormatList(value: string): string[] {
 	return formats;
 }
 
+function parseStackValues(
+	values: readonly string[],
+): StackSelection | undefined {
+	if (values.length === 0) {
+		return undefined;
+	}
+	try {
+		return parseStackList(values);
+	} catch (error) {
+		throw new UsageError(message(error));
+	}
+}
+
 function parseScanArgs(args: readonly string[]): ScanOptions {
 	const options: ScanOptions = {
 		stdout: false,
@@ -129,6 +170,7 @@ function parseScanArgs(args: readonly string[]): ScanOptions {
 	};
 	const positionals: string[] = [];
 	const formats: string[] = [];
+	const stackValues: string[] = [];
 
 	for (let index = 0; index < args.length; index += 1) {
 		const argument = args[index];
@@ -186,6 +228,15 @@ function parseScanArgs(args: readonly string[]): ScanOptions {
 			index += 1;
 			continue;
 		}
+		if (argument === "--stack") {
+			const value = args[index + 1];
+			if (value === undefined) {
+				throw new UsageError("--stack requires a comma-separated list");
+			}
+			stackValues.push(value);
+			index += 1;
+			continue;
+		}
 		if (argument === "--max-files") {
 			const value = args[index + 1];
 			if (value === undefined) {
@@ -217,6 +268,7 @@ function parseScanArgs(args: readonly string[]): ScanOptions {
 	if (formats.length > 0) {
 		options.formats = [...new Set(formats)];
 	}
+	options.stacks = parseStackValues(stackValues);
 	if (options.stdout && options.check) {
 		throw new UsageError("--stdout cannot be combined with --check");
 	}
@@ -228,6 +280,51 @@ function parseScanArgs(args: readonly string[]): ScanOptions {
 
 function parseInitArgs(args: readonly string[]): InitOptions {
 	const options: InitOptions = { force: false, help: false };
+	const positionals: string[] = [];
+	const stackValues: string[] = [];
+
+	for (let index = 0; index < args.length; index += 1) {
+		const argument = args[index];
+		if (argument === undefined) {
+			continue;
+		}
+		if (argument === "--") {
+			positionals.push(...args.slice(index + 1));
+			break;
+		}
+		if (argument === "--help" || argument === "-h") {
+			options.help = true;
+			continue;
+		}
+		if (argument === "--force") {
+			options.force = true;
+			continue;
+		}
+		if (argument === "--stack") {
+			const value = args[index + 1];
+			if (value === undefined) {
+				throw new UsageError("--stack requires a comma-separated list");
+			}
+			stackValues.push(value);
+			index += 1;
+			continue;
+		}
+		if (argument.startsWith("-")) {
+			throw new UsageError(`unknown option "${argument}" for init`);
+		}
+		positionals.push(argument);
+	}
+
+	if (positionals.length > 1) {
+		throw new UsageError("init accepts at most one directory");
+	}
+	options.dir = positionals[0];
+	options.stacks = parseStackValues(stackValues);
+	return options;
+}
+
+function parseHookArgs(args: readonly string[]): HookOptions {
+	const options: HookOptions = { force: false, help: false };
 	const positionals: string[] = [];
 
 	for (let index = 0; index < args.length; index += 1) {
@@ -248,15 +345,31 @@ function parseInitArgs(args: readonly string[]): InitOptions {
 			continue;
 		}
 		if (argument.startsWith("-")) {
-			throw new UsageError(`unknown option "${argument}" for init`);
+			throw new UsageError(`unknown option "${argument}" for hook`);
 		}
 		positionals.push(argument);
 	}
 
-	if (positionals.length > 1) {
-		throw new UsageError("init accepts at most one directory");
+	if (options.help) {
+		return options;
 	}
-	options.dir = positionals[0];
+	if (positionals.length === 0) {
+		throw new UsageError("hook requires a subcommand: install or uninstall");
+	}
+	if (positionals.length > 2) {
+		throw new UsageError("hook accepts a subcommand and at most one directory");
+	}
+	const [action, dir] = positionals;
+	if (action !== "install" && action !== "uninstall") {
+		throw new UsageError(
+			`unknown hook subcommand "${action ?? ""}"; expected install or uninstall`,
+		);
+	}
+	if (action === "uninstall" && options.force) {
+		throw new UsageError("--force is only valid with hook install");
+	}
+	options.action = action;
+	options.dir = dir;
 	return options;
 }
 
@@ -446,6 +559,10 @@ async function executeScan(options: ScanOptions): Promise<number> {
 	assertKnownFormats(loaded, listFormats());
 	const config: ResolvedConfig = {
 		...loaded,
+		detectors:
+			options.stacks === undefined
+				? loaded.detectors
+				: applyStackSelection(loaded.detectors, options.stacks),
 		limits: {
 			maxFiles: options.maxFiles ?? loaded.limits.maxFiles,
 			maxFileBytes: options.maxFileBytes ?? loaded.limits.maxFileBytes,
@@ -619,7 +736,11 @@ async function runInit(args: readonly string[]): Promise<number> {
 	try {
 		await fs.writeFile(
 			target,
-			`${JSON.stringify(createDefaultConfig(), null, 2)}\n`,
+			`${JSON.stringify(
+				createDefaultConfig(options.stacks ?? "all"),
+				null,
+				2,
+			)}\n`,
 			"utf8",
 		);
 	} catch (error) {
@@ -630,6 +751,71 @@ async function runInit(args: readonly string[]): Promise<number> {
 	}
 	process.stdout.write(`repospectra: wrote ${displayPath}\n`);
 	return 0;
+}
+
+async function runHook(args: readonly string[]): Promise<number> {
+	let options: HookOptions;
+	try {
+		options = parseHookArgs(args);
+	} catch (error) {
+		process.stderr.write(`repospectra: ${message(error)}\n`);
+		return 1;
+	}
+	if (options.help) {
+		process.stdout.write(`${HELP}\n`);
+		return 0;
+	}
+	const action = options.action;
+	if (action === undefined) {
+		process.stderr.write(
+			"repospectra: hook requires a subcommand: install or uninstall\n",
+		);
+		return 1;
+	}
+
+	const requested = path.resolve(options.dir ?? ".");
+	let root: string;
+	try {
+		const stats = await fs.stat(requested);
+		if (!stats.isDirectory()) {
+			throw new Error("not a directory");
+		}
+		root = await fs.realpath(requested);
+	} catch (error) {
+		process.stderr.write(
+			`repospectra: cannot resolve ${requested}: ${message(error)}\n`,
+		);
+		return 1;
+	}
+
+	try {
+		const result =
+			action === "install"
+				? await installPreCommitHook(root, { force: options.force })
+				: await uninstallPreCommitHook(root);
+		const displayPath =
+			path.relative(process.cwd(), result.hookPath) || result.hookPath;
+		if (action === "install") {
+			process.stdout.write(
+				`repospectra: installed pre-commit hook at ${displayPath}\n`,
+			);
+		} else if (result.removed) {
+			process.stdout.write(
+				`repospectra: removed pre-commit hook at ${displayPath}\n`,
+			);
+		} else {
+			process.stdout.write(
+				`repospectra: no pre-commit hook to remove at ${displayPath}\n`,
+			);
+		}
+		return 0;
+	} catch (error) {
+		process.stderr.write(`repospectra: ${message(error)}\n`);
+		if (error instanceof HookError) {
+			return 1;
+		}
+		return 1;
+	}
 }
 
 async function runValidate(args: readonly string[]): Promise<number> {
@@ -716,6 +902,10 @@ async function main(argv: string[]): Promise<number> {
 
 	if (command === "init") {
 		return runInit(rest);
+	}
+
+	if (command === "hook") {
+		return runHook(rest);
 	}
 
 	if (command === "validate") {

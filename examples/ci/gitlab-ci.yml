@@ -1,0 +1,9 @@
+# Validate a repospectra manifest in GitLab CI.
+# Commit the generated repospectra.json and repospectra.md for check mode.
+repospectra:
+  image: node:20
+  script:
+    - npx --yes repospectra@0.1.0 scan . --check --strict
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

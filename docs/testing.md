@@ -106,6 +106,15 @@ package managers, or build tools.
   behavior, `--format`/`--out`/`--check`/`--stdout`/`--timestamp`/`--strict`,
   limit overrides, default outputs, `init` no-overwrite/`--force`, and
   `validate` exits.
+- **Stacks and workflow integrations:** `tests/stacks.test.ts` covers
+  comma-separated/repeated stack parsing, `all` exclusivity, unknown stack
+  errors, `init --stack` config generation and overwrite behavior, CLI
+  precedence over config ecosystem flags while preserving shared flags, and
+  skipping disabled malformed manifests. `tests/hooks.test.ts` covers managed
+  pre-commit hook install/uninstall/idempotence, executable mode, local-bin
+  execution and exit propagation, custom `core.hooksPath`, user-hook overwrite
+  refusal/`--force`, non-managed hook removal refusal, non-git directories, and
+  invalid hook subcommands/options.
 - **Security:** `tests/security.test.ts` tests redaction patterns/tokens/caps,
   sensitive-name classification, deny-list classification, and
   `DeniedFileError` enforcement on reads. Fidelity tests also scan denied
@@ -177,6 +186,28 @@ scans; `--strict` and Markdown scans also validate. Expected warnings are
 non-default Maven profiles in Guava/Petclinic. Findings from this snapshot are
 recorded in `docs/handoffs/phase-7.md`; keep third-party checkouts and scan
 outputs under `/tmp/opencode`.
+
+## Packaged install smoke
+
+`pnpm smoke:package` builds and packs the package with `pnpm pack`, verifies the
+tarball contains only `package.json`, `dist/`, `README.md`, `LICENSE`, and
+`CHANGELOG.md`, installs the tarball offline into a clean temporary consumer,
+and runs the installed `repospectra` binary (`--version`, `--help`, JSON scan,
+`validate`, `--strict`, Markdown, and missing-output `--check` behavior). It
+uses the existing pnpm store populated by `pnpm install`; after normal
+dependency setup, the smoke itself needs no registry access.
+
+To smoke a specific pre-packed tarball (as CI runtime jobs do after downloading
+the checks-job artifact), pass its path:
+
+```bash
+node scripts/smoke-package.mjs /path/to/repospectra-0.1.0.tgz
+```
+
+CI packs once in the checks job and the Node 20/22/24 runtime jobs install and
+exercise that tarball instead of running the repo's `dist/cli.js` directly. The
+release workflow runs the same packed-tarball smoke before publishing the exact
+tested artifact.
 
 ## Smoke checks and no-execution policy
 

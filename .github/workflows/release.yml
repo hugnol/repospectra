@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish v* tag to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify tag matches package version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version v$VERSION" >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Pack tarball
+        run: |
+          mkdir -p package-dist
+          pnpm pack --pack-destination package-dist
+
+      - name: Smoke-test packed tarball
+        run: |
+          TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
+          node scripts/smoke-package.mjs "$TARBALL"
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
+          npm publish "$TARBALL" --provenance --access public --registry https://registry.npmjs.org
+
+      - name: Verify published version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          npm view "repospectra@$VERSION" version --registry https://registry.npmjs.org

@@ -1,0 +1,27 @@
+# Validate a repospectra manifest in GitHub Actions.
+# Commit the generated repospectra.json and repospectra.md for check mode.
+name: Repospectra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check repospectra manifest
+        run: npx --yes repospectra@0.1.0 scan . --check --strict
+
+      # To publish manifests as workflow artifacts instead, replace the check
+      # step with a generate step, then upload repospectra.json/repospectra.md
+      # with actions/upload-artifact@v4.

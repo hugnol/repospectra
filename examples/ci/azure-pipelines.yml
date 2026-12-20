@@ -1,0 +1,23 @@
+# Validate (or generate) a repospectra manifest in Azure Pipelines.
+# For check mode, commit the generated repospectra.json and repospectra.md.
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    displayName: Use Node.js 20
+    inputs:
+      versionSpec: "20.x"
+
+  - script: npx --yes repospectra@0.1.0 scan . --check --strict
+    displayName: Check repospectra manifest
+
+  # To generate and validate manifests instead, replace the check step above
+  # with:
+  # - script: |
+  #     npx --yes repospectra@0.1.0 scan . --strict
+  #     npx --yes repospectra@0.1.0 validate repospectra.json
+  #   displayName: Generate repospectra manifest

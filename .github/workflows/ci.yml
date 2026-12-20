@@ -45,11 +45,19 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Upload dist artifact
+      - name: Smoke-test packed package
+        run: pnpm smoke:package
+
+      - name: Pack tarball for runtime jobs
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Upload package tarball
         uses: actions/upload-artifact@v4
         with:
-          name: repospectra-dist
-          path: dist
+          name: repospectra-package
+          path: ${{ runner.temp }}/pack/*.tgz
           retention-days: 3
           if-no-files-found: error
 
@@ -82,17 +90,14 @@ jobs:
       - name: Install production dependencies
         run: pnpm install --frozen-lockfile --prod --ignore-scripts
 
-      - name: Download dist artifact
+      - name: Download package tarball
         uses: actions/download-artifact@v4
         with:
-          name: repospectra-dist
-          path: dist
+          name: repospectra-package
+          path: ${{ runner.temp }}/pack
 
-      - name: CLI version
-        run: node dist/cli.js --version
-
-      - name: Scan fixture
-        run: node dist/cli.js scan tests/fixtures/node-pnpm-monorepo --format json --stdout > "$RUNNER_TEMP/manifest.json"
-
-      - name: Validate manifest
-        run: node dist/cli.js validate "$RUNNER_TEMP/manifest.json"
+      - name: Smoke-test installed package
+        shell: bash
+        run: |
+          TARBALL=$(find "$RUNNER_TEMP/pack" -maxdepth 1 -name '*.tgz' -print -quit)
+          node scripts/smoke-package.mjs "$TARBALL"

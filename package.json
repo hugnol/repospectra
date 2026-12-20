@@ -32,11 +32,14 @@
 	"files": [
 		"dist",
 		"README.md",
-		"LICENSE"
+		"LICENSE",
+		"CHANGELOG.md"
 	],
 	"scripts": {
 		"dev": "node src/cli.ts",
 		"build": "tsdown",
+		"prepack": "pnpm build",
+		"smoke:package": "node scripts/smoke-package.mjs",
 		"test": "node --test",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check .",

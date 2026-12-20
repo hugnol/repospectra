@@ -31,7 +31,24 @@ known limitations.
   `pnpm test` and `pnpm dev`.
 - Package manager: pnpm.
 
-## Install and build
+## Install
+
+Install the published package (Node `>=20`):
+
+```bash
+npm install -g repospectra
+# or: pnpm add -g repospectra
+repospectra scan . --check
+```
+
+Try it without a global install:
+
+```bash
+npx repospectra scan .
+# or: pnpm dlx repospectra scan .
+```
+
+### From source
 
 ```bash
 pnpm install
@@ -47,7 +64,9 @@ run `pnpm link --global` to invoke `repospectra` directly, or use
 
 ```text
 repospectra scan [dir] [options]
-repospectra init [dir] [--force]
+repospectra init [dir] [--stack <list>] [--force]
+repospectra hook install [dir] [--force]
+repospectra hook uninstall [dir]
 repospectra validate <file>
 repospectra --version
 repospectra --help
@@ -63,6 +82,7 @@ present, and writes JSON and Markdown outputs (`repospectra.json`,
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--config <file>`      | Use an explicit config file, resolved relative to the current working directory. Must exist.                                                                                                                                              |
 | `--format <list>`      | Comma-separated formats (`json`, `markdown`), in output order. Repeatable; duplicates are removed keeping first occurrence. Uses the configured path for that format when present, otherwise `repospectra<extension>` under `output.dir`. |
+| `--stack <list>`       | Ecosystem stacks for this run: `all` (default), `node`, `java`, `python`, `go`, `rust`. Comma-separated or repeatable; overrides ecosystem detector flags only. Shared `routes`/`database`/`config`/`docs` flags remain config-driven.    |
 | `--out <path>`         | Write one selected format to a single path relative to the scan root. Requires exactly one effective output (pair with `--format <one>` under the two-output default).                                                                    |
 | `--stdout`             | Print rendered output to stdout and skip all file writes. Multiple formats concatenate in effective order with no separator. Cannot be combined with `--out` or `--check`.                                                                |
 | `--timestamp`          | Include `generatedAt` (ISO UTC) in the manifest. Omitted by default for deterministic output.                                                                                                                                             |
@@ -78,12 +98,28 @@ writes rendered output to stdout.
 ### `init`
 
 ```bash
-repospectra init [dir] [--force]
+repospectra init [dir] [--stack <list>] [--force]
 ```
 
 Creates `<dir>/repospectra.config.json` with the default config. The target
 directory must already exist. An existing config is never overwritten without
-`--force`. `init` never scans or executes anything.
+`--force`. Use `--stack node,python` to enable only those ecosystem detectors
+while keeping shared extractors enabled; default is `all`. `init` never scans
+or executes anything.
+
+### `hook`
+
+```bash
+repospectra hook install [dir] [--force]
+repospectra hook uninstall [dir]
+```
+
+Installs or removes a managed `pre-commit` hook in the target repository's Git
+hooks directory (honoring `core.hooksPath`). The hook runs `scan . --check`,
+preferring `node_modules/.bin/repospectra` and falling back to `repospectra` on
+`PATH`; commit the manifest files before enabling it. Existing user-authored
+hooks are never overwritten by `install` unless `--force` is passed, and
+`uninstall` removes only hooks managed by `repospectra`.
 
 ### `validate`
 
@@ -101,9 +137,25 @@ issues to stderr and exits `2`.
 - `0` — success (including valid `validate`, fresh `--check`, `--help`,
   `--version`).
 - `1` — usage errors, fatal scan/render/file-limit errors, stale or missing
-  `--check` outputs, or `init` refusing to overwrite.
+  `--check` outputs, `init` refusing to overwrite, or hook refusal.
 - `2` — invalid config, unknown output format, or invalid/unreadable manifest in
   `validate`.
+
+## Workflow integrations
+
+The same `scan --check` command works locally, in a pre-commit hook, and in CI;
+it never writes files and fails when committed outputs are missing or stale.
+
+- **Local scripts:** add `repospectra scan . --strict` and
+  `repospectra scan . --check --strict` as package scripts, or run
+  `npx repospectra scan . --check --strict`.
+- **Pre-commit:** run `repospectra hook install .` after committing manifests
+  and selecting stack scope with `init --stack ...` if needed.
+- **CI templates:** copy the Azure Pipelines, GitHub Actions, or GitLab CI
+  templates from [`examples/ci/`](examples/ci/).
+
+See [`docs/integrations.md`](docs/integrations.md) for copyable local, hook, and
+CI examples, generation vs. check mode, and stack-scoped runs.
 
 ## Configuration
 
@@ -157,7 +209,10 @@ writes a minimal config with default output, detectors, `ignore`, and limits.
 | `limits.maxFiles`     | `20000`                              | Fatal if exceeded after filtering (exit `1`).                                                                 |
 | `limits.maxFileBytes` | `1048576`                            | Per-file read cap; optional files skip with warning.                                                          |
 
-See [docs/configuration.md](docs/configuration.md) for the complete field
+Use `repospectra init --stack node,python` to write a config scoped to specific
+ecosystems. For one-off scans, `--stack` overrides ecosystem flags without
+changing shared extractors; see
+[docs/configuration.md](docs/configuration.md) for the complete field
 reference, identity precedence, detector flags, glob syntax, and CLI overrides.
 
 ## Outputs
@@ -279,10 +334,12 @@ smoke-scan guidance.
 
 - [Implementation plan](docs/plan.md)
 - [Configuration](docs/configuration.md)
+- [Workflow integrations](docs/integrations.md)
 - [Architecture](docs/architecture.md)
 - [Manifest schema](docs/manifest-schema.md)
 - [Detectors](docs/detectors.md)
 - [Testing](docs/testing.md)
+- [Releasing](RELEASING.md)
 - [Decisions (ADRs)](docs/decisions/)
 - [Contributing](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)

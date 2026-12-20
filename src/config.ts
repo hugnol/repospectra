@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { applyStackSelection, type StackSelection } from "./stacks.ts";
 import { globPatternError } from "./util/glob.ts";
 import { DEFAULT_LIMITS, type ScanLimits } from "./util/limits.ts";
 import { PathOutsideRootError, resolveInsideRoot } from "./util/paths.ts";
@@ -130,13 +131,15 @@ export interface DefaultConfig {
 	limits: ScanLimits;
 }
 
-export function createDefaultConfig(): DefaultConfig {
+export function createDefaultConfig(
+	stacks: StackSelection = "all",
+): DefaultConfig {
 	return {
 		output: {
 			dir: ".",
 			files: DEFAULT_OUTPUT_FILES.map((file) => ({ ...file })),
 		},
-		detectors: allDetectorsEnabled(),
+		detectors: applyStackSelection(allDetectorsEnabled(), stacks),
 		ignore: [],
 		limits: { ...DEFAULT_LIMITS },
 	};
