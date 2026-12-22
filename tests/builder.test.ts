@@ -5,7 +5,11 @@ import { loadConfig } from "../src/config.ts";
 import { createFileIndex } from "../src/detect/files.ts";
 import type { GitMetadata } from "../src/detect/git.ts";
 import { buildManifest } from "../src/manifest/builder.ts";
-import type { Component, Manifest } from "../src/manifest/schema.ts";
+import type {
+	AirflowInfo,
+	Component,
+	Manifest,
+} from "../src/manifest/schema.ts";
 import {
 	fixturesDir,
 	makeTempDir,
@@ -91,6 +95,80 @@ function syntheticComponent(): Component {
 			],
 		},
 		docs: { readme: null, files: [] },
+	};
+}
+
+function airflowContribution(
+	prefix: string,
+	schedule: string | null,
+): AirflowInfo {
+	return {
+		dags: [
+			{
+				id: "shared",
+				source: `${prefix}.py:1`,
+				schedule,
+				tasks: [
+					{
+						id: `${prefix}_task`,
+						operator: "PythonOperator",
+						source: `${prefix}.py:2`,
+					},
+				],
+				taskGroups: [`${prefix}_group`],
+				dependencies: [],
+				producedAssets: [
+					{
+						name: "shared_asset",
+						uri: null,
+						group: null,
+						tasks: [`${prefix}_task`],
+						source: `${prefix}.py:3`,
+						basis: "heuristic",
+						confidence: "medium",
+					},
+				],
+				consumedAssets: [],
+				basis: "heuristic",
+				confidence: "medium",
+			},
+		],
+		plugins: [
+			{
+				name: "SharedPlugin",
+				source: `${prefix}.py:4`,
+				basis: "heuristic",
+				confidence: "medium",
+			},
+			...(prefix === "a"
+				? [
+						{
+							name: "NodePlugin",
+							source: "a.py:5",
+							basis: "heuristic" as const,
+							confidence: "medium" as const,
+						},
+					]
+				: []),
+		],
+		connections: [
+			{
+				id: "warehouse",
+				source: `${prefix}.py:6`,
+				basis: "heuristic",
+				confidence: "medium",
+			},
+			...(prefix === "a"
+				? [
+						{
+							id: "archive",
+							source: "a.py:7",
+							basis: "heuristic" as const,
+							confidence: "medium" as const,
+						},
+					]
+				: []),
+		],
 	};
 }
 
@@ -375,6 +453,7 @@ describe("manifest builder", () => {
 				routes: [],
 				database: null,
 				docs: { readme: "README.md", files: ["README.md"] },
+				airflow: airflowContribution("z", null),
 			};
 			const node: Component = {
 				...syntheticComponent(),
@@ -410,6 +489,7 @@ describe("manifest builder", () => {
 					tables: [{ name: "users", source: "db.js", basis: "heuristic" }],
 				},
 				docs: { readme: null, files: ["README.md"] },
+				airflow: airflowContribution("a", "@daily"),
 			};
 
 			const manifest = buildManifest({
@@ -454,6 +534,29 @@ describe("manifest builder", () => {
 				readme: "README.md",
 				files: ["README.md"],
 			});
+			assert.equal(merged.airflow?.dags.length, 1);
+			assert.deepEqual(merged.airflow?.dags[0]?.source, "a.py:1");
+			assert.deepEqual(merged.airflow?.dags[0]?.schedule, "@daily");
+			assert.deepEqual(
+				merged.airflow?.dags[0]?.tasks.map((task) => task.id),
+				["a_task", "z_task"],
+			);
+			assert.deepEqual(merged.airflow?.dags[0]?.taskGroups, [
+				"a_group",
+				"z_group",
+			]);
+			assert.deepEqual(merged.airflow?.dags[0]?.producedAssets[0]?.tasks, [
+				"a_task",
+				"z_task",
+			]);
+			assert.deepEqual(
+				merged.airflow?.plugins.map((plugin) => plugin.name),
+				["NodePlugin", "SharedPlugin"],
+			);
+			assert.deepEqual(
+				merged.airflow?.connections.map((connection) => connection.id),
+				["archive", "warehouse"],
+			);
 		} finally {
 			await removeTempDir(root);
 		}

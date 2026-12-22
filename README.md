@@ -15,6 +15,7 @@ You get two outputs: `repospectra.json` for tools and `repospectra.md` for human
 - **AI, search, and RAG pipelines:** feed a bounded, source-linked manifest into an indexer, MCP server, or Q&A system instead of dumping raw repository files; every fact carries provenance where applicable.
 - **Keeping docs honest:** run `repospectra scan . --check --strict` in pre-commit or CI so the build fails when the code changes and the committed map is stale.
 - **Polyglot and legacy repositories:** normalize Node/TypeScript, Java/Kotlin, Python, Go, Rust, and Helm facts into one manifest, including old layouts, multi-module builds, and workspace monorepos.
+- **Understanding Airflow orchestration:** map classic and TaskFlow DAG schedules, tasks, dependencies, produced/consumed assets, plugins, and connection IDs without running DAG code.
 - **Safe automated collection:** no network access, no scanned-repo execution, relative POSIX paths only, deny-listed secret files, and env/config values are never emitted.
 
 Example: instead of grepping separately across Java controllers, Go routers, and TypeScript handlers, you get one normalized route list with framework, path, method, source file, line number, confidence, and basis.
@@ -29,7 +30,7 @@ known limitations.
 | ------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | **Node / TS / JS** | `package.json`; npm/pnpm/yarn workspaces; pnpm catalogs; turbo/nx/lerna | Hono, Express, Next, TanStack Router; React, Vue, Svelte, etc.        | Drizzle, Prisma, TypeORM, Mongoose, etc.; `.env.*`, `process.env` variants |
 | **Java / Kotlin**  | Maven modules/BOMs/profiles; Gradle DSL; version catalogs               | Spring Boot/Web/WebFlux/JPA/Security; Spring controller routes        | JPA, Flyway, JDBC engines; Spring config/profiles/env placeholders         |
-| **Python**         | PEP 621, Poetry, uv workspaces, `requirements*.txt`                     | FastAPI, Flask, Django; FastAPI/Flask routes and router prefixes      | SQLAlchemy/Django ORM, Alembic/SQL; `.env.*`, `os.getenv`                  |
+| **Python**         | PEP 621, Poetry, uv workspaces, `requirements*.txt`                     | FastAPI, Flask, Django, Airflow; HTTP routes and DAGs                 | SQLAlchemy/Alembic; Airflow assets/connections; `.env.*`, `os.getenv`      |
 | **Go**             | `go.mod`, `go.work`, require/replace                                    | Gin, Echo, Chi, Fiber, Gorilla Mux, net/http                          | GORM, Ent, Bun; SQL migrations; `.env.*`, `os.Getenv`                      |
 | **Rust**           | Cargo workspaces, inheritance, path deps, bins, toolchain               | Axum, Actix Web, Rocket, Warp, Tower, Tokio; Axum/Actix/Rocket routes | Diesel, SeaORM, SQLx; `table!`, SQL migrations; `.env.*`, `std::env`       |
 | **Helm**           | `Chart.yaml`                                                            | Helm                                                                  | `values.yaml` keys; template `env:` names                                  |
@@ -88,18 +89,18 @@ repospectra --help
 present, and writes JSON and Markdown outputs (`repospectra.json`,
 `repospectra.md`) under the configured output directory.
 
-| Option                 | Behavior                                                                                                                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config <file>`      | Use an explicit config file, resolved relative to the current working directory. Must exist.                                                                                                                                              |
-| `--format <list>`      | Comma-separated formats (`json`, `markdown`), in output order. Repeatable; duplicates are removed keeping first occurrence. Uses the configured path for that format when present, otherwise `repospectra<extension>` under `output.dir`. |
-| `--stack <list>`       | Ecosystem stacks for this run: `all` (default), `node`, `java`, `python`, `go`, `rust`. Comma-separated or repeatable; overrides ecosystem detector flags only. Shared `routes`/`database`/`config`/`docs` flags remain config-driven.    |
-| `--out <path>`         | Write one selected format to a single path relative to the scan root. Requires exactly one effective output (pair with `--format <one>` under the two-output default).                                                                    |
-| `--stdout`             | Print rendered output to stdout and skip all file writes. Multiple formats concatenate in effective order with no separator. Cannot be combined with `--out` or `--check`.                                                                |
-| `--timestamp`          | Include `generatedAt` (ISO UTC) in the manifest. Omitted by default for deterministic output.                                                                                                                                             |
-| `--check`              | Render in memory and compare exact bytes with the files on disk. Never writes. Exit `1` if any output is missing or stale.                                                                                                                |
-| `--strict`             | Omit low-confidence heuristic findings (only `basis: "heuristic"` + `confidence: "low"` routes and env names; high-confidence findings and all other fields stay).                                                                        |
-| `--max-files <n>`      | Override `limits.maxFiles` for this run. Must be a positive safe integer.                                                                                                                                                                 |
-| `--max-file-bytes <n>` | Override `limits.maxFileBytes` for this run. Must be a positive safe integer.                                                                                                                                                             |
+| Option                 | Behavior                                                                                                                                                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <file>`      | Use an explicit config file, resolved relative to the current working directory. Must exist.                                                                                                                                                                |
+| `--format <list>`      | Comma-separated formats (`json`, `markdown`), in output order. Repeatable; duplicates are removed keeping first occurrence. Uses the configured path for that format when present, otherwise `repospectra<extension>` under `output.dir`.                   |
+| `--stack <list>`       | Ecosystem stacks for this run: `all` (default), `node`, `java`, `python`, `go`, `rust`. Comma-separated or repeatable; overrides ecosystem detector flags; Airflow follows `python`. Shared `routes`/`database`/`config`/`docs` flags remain config-driven. |
+| `--out <path>`         | Write one selected format to a single path relative to the scan root. Requires exactly one effective output (pair with `--format <one>` under the two-output default).                                                                                      |
+| `--stdout`             | Print rendered output to stdout and skip all file writes. Multiple formats concatenate in effective order with no separator. Cannot be combined with `--out` or `--check`.                                                                                  |
+| `--timestamp`          | Include `generatedAt` (ISO UTC) in the manifest. Omitted by default for deterministic output.                                                                                                                                                               |
+| `--check`              | Render in memory and compare exact bytes with the files on disk. Never writes. Exit `1` if any output is missing or stale.                                                                                                                                  |
+| `--strict`             | Omit low-confidence heuristic findings (only `basis: "heuristic"` + `confidence: "low"` routes and env names; high-confidence findings and all other fields stay).                                                                                          |
+| `--max-files <n>`      | Override `limits.maxFiles` for this run. Must be a positive safe integer.                                                                                                                                                                                   |
+| `--max-file-bytes <n>` | Override `limits.maxFileBytes` for this run. Must be a positive safe integer.                                                                                                                                                                               |
 
 Missing/invalid option values are usage errors (exit `1`). Unknown formats are
 config errors (exit `2`). Diagnostics and warnings go to stderr only; `--stdout`
@@ -193,6 +194,7 @@ writes a minimal config with default output, detectors, `ignore`, and limits.
 		"node": true,
 		"java": true,
 		"python": true,
+		"airflow": true,
 		"go": true,
 		"rust": true,
 		"routes": true,
@@ -206,22 +208,23 @@ writes a minimal config with default output, detectors, `ignore`, and limits.
 }
 ```
 
-| Field                 | Default                              | Purpose                                                                                                       |
-| --------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `system.id`           | Git remote → package name → dir name | Predefined system identifier.                                                                                 |
-| `system.name`         | Package name → dir name              | Predefined display name.                                                                                      |
-| `system.description`  | Root README paragraph → `null`       | Predefined summary; redacted and capped at 280 chars.                                                         |
-| `output.dir`          | `.`                                  | Output directory relative to the scan root.                                                                   |
-| `output.files`        | JSON + Markdown defaults             | Ordered `{ format, path }` output targets.                                                                    |
-| `detectors.*`         | all `true`                           | Ecosystem (`node`, `java`, `python`, `go`, `rust`) and shared (`routes`, `database`, `config`, `docs`) flags. |
-| `include`             | `[]` (all paths)                     | Optional POSIX-glob allowlist; no `!` negation.                                                               |
-| `ignore`              | `[]`                                 | Ordered exclusion globs; wins over `include`; `!` re-includes.                                                |
-| `limits.maxFiles`     | `20000`                              | Fatal if exceeded after filtering (exit `1`).                                                                 |
-| `limits.maxFileBytes` | `1048576`                            | Per-file read cap; optional files skip with warning.                                                          |
+| Field                 | Default                              | Purpose                                                                                                                              |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `system.id`           | Git remote → package name → dir name | Predefined system identifier.                                                                                                        |
+| `system.name`         | Package name → dir name              | Predefined display name.                                                                                                             |
+| `system.description`  | Root README paragraph → `null`       | Predefined summary; redacted and capped at 280 chars.                                                                                |
+| `output.dir`          | `.`                                  | Output directory relative to the scan root.                                                                                          |
+| `output.files`        | JSON + Markdown defaults             | Ordered `{ format, path }` output targets.                                                                                           |
+| `detectors.*`         | all `true`                           | Ecosystem (`node`, `java`, `python`, `go`, `rust`), Airflow sub-detector, and shared (`routes`, `database`, `config`, `docs`) flags. |
+| `include`             | `[]` (all paths)                     | Optional POSIX-glob allowlist; no `!` negation.                                                                                      |
+| `ignore`              | `[]`                                 | Ordered exclusion globs; wins over `include`; `!` re-includes.                                                                       |
+| `limits.maxFiles`     | `20000`                              | Fatal if exceeded after filtering (exit `1`).                                                                                        |
+| `limits.maxFileBytes` | `1048576`                            | Per-file read cap; optional files skip with warning.                                                                                 |
 
 Use `repospectra init --stack node,python` to write a config scoped to specific
 ecosystems. For one-off scans, `--stack` overrides ecosystem flags without
-changing shared extractors; see
+changing shared extractors; `--stack python` also enables Airflow, while other
+stack selections disable it. There is no separate `--stack airflow`; see
 [docs/configuration.md](docs/configuration.md) for the complete field
 reference, identity precedence, detector flags, glob syntax, and CLI overrides.
 
@@ -233,8 +236,8 @@ reference, identity precedence, detector flags, glob syntax, and CLI overrides.
 - **Markdown** (`repospectra.md`): embedding-friendly summary with one title,
   a `## System` section, one `## Component: <name> (<id>)` section per
   component, and a `## Graph` section. It shows kind/ecosystem/language/runtime,
-  entrypoints, frameworks, routes, database summary, env names, config keys,
-  scripts names only (commands stay in JSON), top 10 runtime dependencies,
+  entrypoints, frameworks, routes, Airflow DAG/task/asset summaries, database
+  summary, env names, config keys, scripts names only (commands stay in JSON), top 10 runtime dependencies,
   all internal dependencies, a dev-dependency count, and capped docs paths. Full
   dependency lists stay in JSON.
 
@@ -250,8 +253,9 @@ reference, identity precedence, detector flags, glob syntax, and CLI overrides.
   bounded deterministic redactor. PEM private-key blocks, sensitive assignments
   (secret/token/password/key/credential/auth/DSN-like names), URL credentials,
   AWS/GitHub/Slack/JWT token shapes become `[REDACTED]`; email addresses become
-  `<email>`; home directory prefixes become `~`. Input is capped at 100,000
-  characters before redaction.
+  `<email>`; home directory prefixes become `~`. Airflow asset URIs additionally
+  lose userinfo, query strings, and fragments before redaction. Input is capped
+  at 100,000 characters before redaction.
 - **Deny list:** reads of deny-listed files are refused at the `FileIndex` layer
   with `DeniedFileError`, so a detector bug cannot read secret values. Matching
   is basename-based and case-insensitive for `.env` and `.env.*` (except the
@@ -296,6 +300,11 @@ reference, identity precedence, detector flags, glob syntax, and CLI overrides.
   and charts add the `helm` framework/build-system signal. Helm templating is
   never rendered; chart dependencies, ConfigMap/Secret data keys, and values
   outside `values.yaml` are not resolved.
+- Airflow extraction targets typical DAG/application repositories. Dynamic DAG
+  IDs and task IDs, computed inlets/outlets, cross-file asset instances,
+  f-strings, Jinja URIs, and unresolved aliases are skipped; dynamic schedules
+  become `null`. TaskFlow operators are reported as `@task`/`@asset`, and
+  standalone `@asset` functions are represented as asset-backed DAGs.
 - Express router mount prefixes and FastAPI `include_router` prefixes are
   composed for common static patterns across files; Hono routing, dynamic
   prefixes, and some framework-specific conventions remain heuristic.

@@ -64,5 +64,7 @@ export function applyStackSelection(
 	for (const stack of ECOSYSTEM_STACKS) {
 		result[stack] = selected.has(stack);
 	}
+	// Airflow is a Python sub-detector, not a separately selectable stack.
+	result.airflow = result.python;
 	return result;
 }

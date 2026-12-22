@@ -16,17 +16,14 @@ import { fixturesDir, repoRoot } from "./support.ts";
 
 // Golden manifests are exact renderer output (2-space JSON, canonical Markdown);
 // they are excluded from Biome formatting so snapshots stay byte-stable.
-const FIXTURE = "node-full-monorepo";
+const FIXTURES = ["node-full-monorepo", "airflow-dags"] as const;
 const GENERATOR = { name: "repospectra", version: "0.1.0" };
-const GOLDEN_DIR = path.join(repoRoot, "tests", "golden", FIXTURE);
-const GOLDEN_JSON = path.join(GOLDEN_DIR, "manifest.json");
-const GOLDEN_MARKDOWN = path.join(GOLDEN_DIR, "manifest.md");
 const UPDATE_GOLDEN = process.env.UPDATE_GOLDEN === "1";
 
 // Deterministic scan of the fixture without git metadata so golden output does
 // not depend on the enclosing repository's HEAD or branch.
-async function buildGoldenManifest(): Promise<Manifest> {
-	const root = path.join(fixturesDir, FIXTURE);
+async function buildGoldenManifest(fixture: string): Promise<Manifest> {
+	const root = path.join(fixturesDir, fixture);
 	const config = await loadConfig({ scanRoot: root });
 	const files = await createFileIndex({
 		root,
@@ -74,27 +71,35 @@ async function assertGolden(target: string, actual: string): Promise<void> {
 	);
 }
 
-describe("golden manifest", () => {
-	it("renders canonical JSON byte-for-byte, deterministically, and validates", async () => {
-		const manifest = await buildGoldenManifest();
-		const json = jsonRenderer.render(manifest);
-		const repeated = jsonRenderer.render(await buildGoldenManifest());
+for (const fixture of FIXTURES) {
+	describe(`golden manifest: ${fixture}`, () => {
+		const goldenDir = path.join(repoRoot, "tests", "golden", fixture);
+		const goldenJson = path.join(goldenDir, "manifest.json");
+		const goldenMarkdown = path.join(goldenDir, "manifest.md");
 
-		assert.equal(json, repeated);
-		assert.equal(json.endsWith("\n"), true);
-		assert.equal(json.includes(fixturesDir), false);
-		assert.deepEqual(validateManifest(JSON.parse(json)), manifest);
-		await assertGolden(GOLDEN_JSON, json);
+		it("renders canonical JSON byte-for-byte, deterministically, and validates", async () => {
+			const manifest = await buildGoldenManifest(fixture);
+			const json = jsonRenderer.render(manifest);
+			const repeated = jsonRenderer.render(await buildGoldenManifest(fixture));
+
+			assert.equal(json, repeated);
+			assert.equal(json.endsWith("\n"), true);
+			assert.equal(json.includes(fixturesDir), false);
+			assert.deepEqual(validateManifest(JSON.parse(json)), manifest);
+			await assertGolden(goldenJson, json);
+		});
+
+		it("renders Markdown byte-for-byte and deterministically", async () => {
+			const manifest = await buildGoldenManifest(fixture);
+			const markdown = markdownRenderer.render(manifest);
+			const repeated = markdownRenderer.render(
+				await buildGoldenManifest(fixture),
+			);
+
+			assert.equal(markdown, repeated);
+			assert.equal(markdown.endsWith("\n"), true);
+			assert.equal(markdown.includes(fixturesDir), false);
+			await assertGolden(goldenMarkdown, markdown);
+		});
 	});
-
-	it("renders Markdown byte-for-byte and deterministically", async () => {
-		const manifest = await buildGoldenManifest();
-		const markdown = markdownRenderer.render(manifest);
-		const repeated = markdownRenderer.render(await buildGoldenManifest());
-
-		assert.equal(markdown, repeated);
-		assert.equal(markdown.endsWith("\n"), true);
-		assert.equal(markdown.includes(fixturesDir), false);
-		await assertGolden(GOLDEN_MARKDOWN, markdown);
-	});
-});
+}

@@ -88,6 +88,7 @@ describe("stack presets", () => {
 		assert.throws(() => parseStackList([]), /at least one stack/);
 		assert.throws(() => parseStackList(["all,node"]), /cannot be combined/);
 		assert.throws(() => parseStackList(["unknown"]), /Unknown stack/);
+		assert.throws(() => parseStackList(["airflow"]), /Unknown stack/);
 		assert.throws(() => parseStackList([" , "]), /at least one stack/);
 	});
 
@@ -101,6 +102,7 @@ describe("stack presets", () => {
 			node: true,
 			java: false,
 			python: false,
+			airflow: false,
 			go: false,
 			rust: false,
 			routes: false,
@@ -114,6 +116,7 @@ describe("stack presets", () => {
 			node: true,
 			java: true,
 			python: true,
+			airflow: true,
 			go: true,
 			rust: true,
 		});
@@ -288,6 +291,7 @@ app.get("/hidden", (req, res) => res.send("ok"));
 				node: true,
 				java: false,
 				python: true,
+				airflow: true,
 				go: false,
 				rust: false,
 				routes: true,

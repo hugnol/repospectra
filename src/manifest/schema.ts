@@ -122,6 +122,85 @@ export const DocsInfoSchema = z
 	})
 	.strict();
 
+const AirflowFactFields = {
+	source: z.string(),
+	basis: z.literal("heuristic"),
+	confidence: z.literal("medium"),
+};
+
+export const AirflowTaskSchema = z
+	.object({
+		id: z.string().min(1),
+		operator: z.string().min(1),
+		source: z.string(),
+	})
+	.strict();
+
+export const AirflowDependencySchema = z
+	.object({
+		from: z.string().min(1),
+		to: z.string().min(1),
+		source: z.string(),
+	})
+	.strict();
+
+export const AirflowProducedAssetSchema = z
+	.object({
+		name: z.string().nullable(),
+		uri: z.string().nullable(),
+		group: z.string().nullable(),
+		tasks: z.array(z.string().min(1)),
+		...AirflowFactFields,
+	})
+	.strict();
+
+export const AirflowConsumedAssetSchema = z
+	.object({
+		name: z.string().nullable(),
+		uri: z.string().nullable(),
+		group: z.string().nullable(),
+		via: z.enum(["schedule", "inlet"]),
+		...AirflowFactFields,
+	})
+	.strict();
+
+export const AirflowDagSchema = z
+	.object({
+		id: z.string().min(1),
+		source: z.string(),
+		schedule: z.string().nullable(),
+		tasks: z.array(AirflowTaskSchema),
+		taskGroups: z.array(z.string().min(1)),
+		dependencies: z.array(AirflowDependencySchema),
+		producedAssets: z.array(AirflowProducedAssetSchema),
+		consumedAssets: z.array(AirflowConsumedAssetSchema),
+		basis: z.literal("heuristic"),
+		confidence: z.literal("medium"),
+	})
+	.strict();
+
+export const AirflowPluginSchema = z
+	.object({
+		name: z.string().min(1),
+		...AirflowFactFields,
+	})
+	.strict();
+
+export const AirflowConnectionSchema = z
+	.object({
+		id: z.string().min(1),
+		...AirflowFactFields,
+	})
+	.strict();
+
+export const AirflowInfoSchema = z
+	.object({
+		dags: z.array(AirflowDagSchema),
+		plugins: z.array(AirflowPluginSchema),
+		connections: z.array(AirflowConnectionSchema),
+	})
+	.strict();
+
 export const DependenciesSchema = z
 	.object({
 		runtime: z.array(DependencySchema),
@@ -148,6 +227,7 @@ export const ComponentSchema = z
 		routes: z.array(RouteSchema),
 		database: DatabaseInfoSchema.nullable(),
 		docs: DocsInfoSchema,
+		airflow: AirflowInfoSchema.optional(),
 	})
 	.strict();
 
@@ -241,6 +321,14 @@ export type Table = z.infer<typeof TableSchema>;
 export type DatabaseInfo = z.infer<typeof DatabaseInfoSchema>;
 export type ConfigInfo = z.infer<typeof ConfigInfoSchema>;
 export type DocsInfo = z.infer<typeof DocsInfoSchema>;
+export type AirflowTask = z.infer<typeof AirflowTaskSchema>;
+export type AirflowDependency = z.infer<typeof AirflowDependencySchema>;
+export type AirflowProducedAsset = z.infer<typeof AirflowProducedAssetSchema>;
+export type AirflowConsumedAsset = z.infer<typeof AirflowConsumedAssetSchema>;
+export type AirflowDag = z.infer<typeof AirflowDagSchema>;
+export type AirflowPlugin = z.infer<typeof AirflowPluginSchema>;
+export type AirflowConnection = z.infer<typeof AirflowConnectionSchema>;
+export type AirflowInfo = z.infer<typeof AirflowInfoSchema>;
 export type Dependencies = z.infer<typeof DependenciesSchema>;
 export type Component = z.infer<typeof ComponentSchema>;
 export type LanguageStat = z.infer<typeof LanguageStatSchema>;

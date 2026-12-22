@@ -101,6 +101,52 @@ function collectIntegrityIssues(manifest: Manifest): ManifestValidationIssue[] {
 				);
 			});
 		}
+		component.airflow?.dags.forEach((dag, dagIndex) => {
+			const dagPrefix = `${prefix}.airflow.dags[${dagIndex}]`;
+			assertRelative(dag.source, `${dagPrefix}.source`, issues);
+			dag.tasks.forEach((task, index) => {
+				assertRelative(
+					task.source,
+					`${dagPrefix}.tasks[${index}].source`,
+					issues,
+				);
+			});
+			dag.dependencies.forEach((dependency, index) => {
+				assertRelative(
+					dependency.source,
+					`${dagPrefix}.dependencies[${index}].source`,
+					issues,
+				);
+			});
+			dag.producedAssets.forEach((asset, index) => {
+				assertRelative(
+					asset.source,
+					`${dagPrefix}.producedAssets[${index}].source`,
+					issues,
+				);
+			});
+			dag.consumedAssets.forEach((asset, index) => {
+				assertRelative(
+					asset.source,
+					`${dagPrefix}.consumedAssets[${index}].source`,
+					issues,
+				);
+			});
+		});
+		component.airflow?.plugins.forEach((plugin, index) => {
+			assertRelative(
+				plugin.source,
+				`${prefix}.airflow.plugins[${index}].source`,
+				issues,
+			);
+		});
+		component.airflow?.connections.forEach((connection, index) => {
+			assertRelative(
+				connection.source,
+				`${prefix}.airflow.connections[${index}].source`,
+				issues,
+			);
+		});
 	});
 
 	return issues;

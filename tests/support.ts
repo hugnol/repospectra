@@ -14,6 +14,7 @@ export const allDetectors = {
 	node: true,
 	java: true,
 	python: true,
+	airflow: true,
 	go: true,
 	rust: true,
 	routes: true,

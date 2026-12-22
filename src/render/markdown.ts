@@ -1,4 +1,6 @@
 import type {
+	AirflowConsumedAsset,
+	AirflowProducedAsset,
 	Component,
 	Dependency,
 	Framework,
@@ -169,6 +171,73 @@ function dependenciesBlock(component: Component): string[] {
 	return lines;
 }
 
+function formatAirflowAsset(
+	asset: AirflowProducedAsset | AirflowConsumedAsset,
+): string {
+	const identity = asset.uri ?? asset.name ?? asset.group ?? "anonymous asset";
+	const details: string[] = [];
+	if (asset.name !== null && asset.name !== identity) {
+		details.push(`name ${code(asset.name)}`);
+	}
+	if (asset.group !== null && asset.group !== identity) {
+		details.push(`group ${code(asset.group)}`);
+	}
+	return `${code(identity)}${details.length > 0 ? ` (${details.join(", ")})` : ""}`;
+}
+
+function airflowBlock(component: Component): string[] {
+	const airflow = component.airflow;
+	if (airflow === undefined) {
+		return [];
+	}
+	const lines = [
+		`- **Airflow:** DAGs: ${airflow.dags.length}; plugins: ${airflow.plugins.length}; connections: ${airflow.connections.length}`,
+	];
+	for (const dag of airflow.dags) {
+		lines.push(
+			`  - DAG ${code(dag.id)} — schedule ${formatOptional(dag.schedule)}, source ${code(dag.source)}, confidence ${code(dag.confidence)}`,
+		);
+		if (dag.tasks.length > 0) {
+			lines.push(
+				`    - **Tasks:** ${dag.tasks
+					.map((task) => `${code(task.id)} (${code(task.operator)})`)
+					.join(", ")}`,
+			);
+		}
+		if (dag.taskGroups.length > 0) {
+			lines.push(
+				`    - **Task groups:** ${dag.taskGroups.map(code).join(", ")}`,
+			);
+		}
+		for (const dependency of dag.dependencies) {
+			lines.push(
+				`    - **Dependency:** ${code(dependency.from)} → ${code(dependency.to)} — source ${code(dependency.source)}`,
+			);
+		}
+		for (const asset of dag.producedAssets) {
+			lines.push(
+				`    - **Produces:** ${formatAirflowAsset(asset)} — tasks ${asset.tasks.map(code).join(", ")}, source ${code(asset.source)}`,
+			);
+		}
+		for (const asset of dag.consumedAssets) {
+			lines.push(
+				`    - **Consumes:** ${formatAirflowAsset(asset)} — via ${code(asset.via)}, source ${code(asset.source)}`,
+			);
+		}
+	}
+	if (airflow.plugins.length > 0) {
+		lines.push(
+			`  - **Plugins:** ${airflow.plugins.map((plugin) => code(plugin.name)).join(", ")}`,
+		);
+	}
+	if (airflow.connections.length > 0) {
+		lines.push(
+			`  - **Connections:** ${airflow.connections.map((connection) => code(connection.id)).join(", ")}`,
+		);
+	}
+	return lines;
+}
+
 function componentBlock(component: Component): string {
 	const lines: string[] = [
 		`## Component: ${component.name} (${code(component.id)})`,
@@ -199,6 +268,8 @@ function componentBlock(component: Component): string {
 			`  - ${code(`${route.method} ${route.path}`)} — source ${code(route.source)}, framework ${code(route.framework)}, confidence ${code(route.confidence)}`,
 		);
 	}
+
+	lines.push(...airflowBlock(component));
 
 	if (component.database !== null) {
 		const database = component.database;
