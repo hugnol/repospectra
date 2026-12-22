@@ -2,8 +2,10 @@
 
 Releases are published to public npm as `repospectra` by the tag-triggered
 GitHub Actions workflow in `.github/workflows/release.yml`. The workflow uses
-npm Trusted Publishing (GitHub Actions OIDC) and skips publishing when the
-package version already exists on npm.
+npm Trusted Publishing (GitHub Actions OIDC) with staged publishing: CI stages
+the tagged version, and a maintainer approves it with 2FA before it becomes
+installable. The workflow skips staging when the package version already exists
+on npm.
 
 ## One-time setup
 
@@ -20,12 +22,11 @@ package version already exists on npm.
    - Repository: `repospectra`
    - Workflow filename: `release.yml`
    - Environment name: leave blank
-   - Allowed actions: allow direct **`npm publish`** (required in addition to
-     staged publishing; without it the registry rejects the publish even when
-     OIDC authentication succeeds)
+   - Allowed actions: leave direct **`npm publish`** unchecked; staged
+     publishing is always allowed
 
 3. Do **not** add a long-lived `NPM_TOKEN` secret or a 2FA-bypass automation
-   token. The release workflow has `id-token: write` and publishes with OIDC.
+   token. The release workflow has `id-token: write` and stages with OIDC.
    Do not configure a classic token in the publish job; an empty or placeholder
    `_authToken` entry can prevent npm from attempting the OIDC exchange.
 
@@ -37,9 +38,9 @@ package version already exists on npm.
 
 If npm returns `404 Not Found` on `PUT https://registry.npmjs.org/<package>`,
 the OIDC identity was not accepted: recreate an expired or mismatched trusted
-publisher, confirm the workflow filename (`release.yml`), environment, and
-direct-publish permission, and verify the job runs npm `>= 11.5.1` without a
-classic `NODE_AUTH_TOKEN` or `.npmrc` `_authToken` entry.
+publisher, confirm the workflow filename (`release.yml`) and environment, and
+verify the job runs a current npm 11 without a classic `NODE_AUTH_TOKEN` or
+`.npmrc` `_authToken` entry.
 
 ## First release bootstrap
 
@@ -52,8 +53,8 @@ npm whoami
 npm publish --access public
 ```
 
-The release workflow skips publishing when the version is already on npm, so
-the `v0.1.0` tag can be pushed afterward without requiring a token.
+The release workflow skips staging when the version is already on npm, so the
+`v0.1.0` tag can be pushed afterward without requiring a token.
 
 ## Release preflight
 
@@ -97,13 +98,24 @@ the `v0.1.0` tag can be pushed afterward without requiring a token.
 
 2. Watch the **Release** workflow. It verifies `v<version>` matches
    `package.json`, runs lint/typecheck/test/build, packs and smoke-tests the
-   exact tarball, ensures npm supports trusted publishing (`>= 11.5.1`),
-   publishes it with Trusted Publishing/provenance using the local absolute
-   tarball path when that version is not already on npm, and verifies the
-   published version with `npm view`. If the version is already published, the
-   publish step is skipped.
+   exact tarball, ensures npm supports staged trusted publishing, and stages
+   the version with Trusted Publishing/provenance using the local absolute
+   tarball path when that version is not already on npm. If the version is
+   already published, the stage step is skipped.
 
-3. Create or update the GitHub release from the tag and summarize the
+3. Approve the staged package with 2FA. On npmjs.com open the package's
+   **Staged Packages** tab and approve it, or use the CLI:
+
+   ```bash
+   npm stage list repospectra
+   npm stage view <stage-id>
+   npm stage download <stage-id>
+   npm stage approve <stage-id>
+   ```
+
+   `npm stage publish` does not require 2FA; approval does.
+
+4. Create or update the GitHub release from the tag and summarize the
    corresponding `CHANGELOG.md` section.
 
 ## Post-publish verification
@@ -118,6 +130,7 @@ npm install -g repospectra@0.2.0
 repospectra --version
 ```
 
-If the workflow fails before publication, fix the issue and re-run the failed
-workflow job from the GitHub Actions UI. If a published artifact is broken,
-bump the patch version rather than overwriting the existing npm version.
+If the workflow fails before staging, fix the issue and re-run the failed
+workflow job from the GitHub Actions UI. If a staged or published artifact is
+broken, reject or bump the patch version rather than overwriting the existing
+npm version.
