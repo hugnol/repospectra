@@ -30,7 +30,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+
+      - name: Ensure npm supports trusted publishing
+        run: |
+          npm install --global 'npm@^11.5.1'
+          npm --version
 
       - name: Verify tag matches package version
         run: |
