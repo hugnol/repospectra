@@ -20,16 +20,26 @@ package version already exists on npm.
    - Repository: `repospectra`
    - Workflow filename: `release.yml`
    - Environment name: leave blank
-   - Allowed actions: allow direct **`npm publish`**
+   - Allowed actions: allow direct **`npm publish`** (required in addition to
+     staged publishing; without it the registry rejects the publish even when
+     OIDC authentication succeeds)
 
 3. Do **not** add a long-lived `NPM_TOKEN` secret or a 2FA-bypass automation
    token. The release workflow has `id-token: write` and publishes with OIDC.
+   Do not configure a classic token in the publish job; an empty or placeholder
+   `_authToken` entry can prevent npm from attempting the OIDC exchange.
 
 4. Ensure GitHub Actions is enabled for tags.
 
 > npm requires a newly created trusted publisher configuration to complete its
 > first successful trusted-publish within 2 days. If the configuration expires
 > before the next release, delete and recreate it when preparing that release.
+
+If npm returns `404 Not Found` on `PUT https://registry.npmjs.org/<package>`,
+the OIDC identity was not accepted: recreate an expired or mismatched trusted
+publisher, confirm the workflow filename (`release.yml`), environment, and
+direct-publish permission, and verify the job runs npm `>= 11.5.1` without a
+classic `NODE_AUTH_TOKEN` or `.npmrc` `_authToken` entry.
 
 ## First release bootstrap
 
@@ -87,9 +97,11 @@ the `v0.1.0` tag can be pushed afterward without requiring a token.
 
 2. Watch the **Release** workflow. It verifies `v<version>` matches
    `package.json`, runs lint/typecheck/test/build, packs and smoke-tests the
-   exact tarball, publishes it with Trusted Publishing/provenance when that
-   version is not already on npm, and verifies the published version with
-   `npm view`. If the version is already published, the publish step is skipped.
+   exact tarball, ensures npm supports trusted publishing (`>= 11.5.1`),
+   publishes it with Trusted Publishing/provenance using the local absolute
+   tarball path when that version is not already on npm, and verifies the
+   published version with `npm view`. If the version is already published, the
+   publish step is skipped.
 
 3. Create or update the GitHub release from the tag and summarize the
    corresponding `CHANGELOG.md` section.
