@@ -1,6 +1,6 @@
 {
 	"name": "repospectra",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Standalone CLI that emits a deterministic manifest describing a repository's system.",
 	"keywords": [
 		"cli",

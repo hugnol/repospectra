@@ -20,7 +20,7 @@ jobs:
           node-version: 20
 
       - name: Check repospectra manifest
-        run: npx --yes repospectra@0.1.0 scan . --check --strict
+        run: npx --yes repospectra@0.2.0 scan . --check --strict
 
       # To publish manifests as workflow artifacts instead, replace the check
       # step with a generate step, then upload repospectra.json/repospectra.md

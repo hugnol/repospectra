@@ -99,10 +99,10 @@ the `v0.1.0` tag can be pushed afterward without requiring a token.
 In a clean environment:
 
 ```bash
-npm view repospectra@0.1.0 version
-npx --yes repospectra@0.1.0 --version
-npx --yes repospectra@0.1.0 scan --help
-npm install -g repospectra@0.1.0
+npm view repospectra@0.2.0 version
+npx --yes repospectra@0.2.0 --version
+npx --yes repospectra@0.2.0 scan --help
+npm install -g repospectra@0.2.0
 repospectra --version
 ```
 
