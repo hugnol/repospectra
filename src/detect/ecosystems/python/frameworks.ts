@@ -81,22 +81,32 @@ function isAirflowPackage(name: string): boolean {
 export function detectFrameworks(
 	facts: PythonProjectFacts,
 	includeAirflow = true,
+	hasAirflowFacts = false,
 ): Framework[] {
-	const seen = new Map<string, string | null>();
+	const seen = new Map<
+		string,
+		{ version: string | null; basis: "declared" | "heuristic" }
+	>();
 	for (const dependency of allDependencies(facts)) {
 		const key = normalizePackageName(dependency.name);
 		const matches =
 			FRAMEWORK_PACKAGES.has(key) || (includeAirflow && isAirflowPackage(key));
 		if (matches && !seen.has(key)) {
-			seen.set(key, dependency.specifier ?? null);
+			seen.set(key, {
+				version: dependency.specifier ?? null,
+				basis: "declared",
+			});
 		}
+	}
+	if (includeAirflow && hasAirflowFacts && !seen.has("apache-airflow")) {
+		seen.set("apache-airflow", { version: null, basis: "heuristic" });
 	}
 	return [...seen.entries()]
 		.sort(([left], [right]) => compareStrings(left, right))
-		.map(([name, version]) => ({
+		.map(([name, value]) => ({
 			name,
-			version,
-			basis: "declared" as const,
+			version: value.version,
+			basis: value.basis,
 		}));
 }
 

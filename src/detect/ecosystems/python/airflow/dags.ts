@@ -42,6 +42,7 @@ interface DagBuilder {
 	bodyEnd: number;
 	variables: Set<string>;
 	tasks: AirflowTask[];
+	taskIndexes: Map<string, number>;
 	taskGroups: string[];
 	dependencies: AirflowDag["dependencies"];
 	producedAssets: AirflowProducedAsset[];
@@ -66,10 +67,26 @@ interface GroupDefinition {
 	bodyEnd: number;
 }
 
+interface ContextGroup {
+	id: string;
+	variable: string | null;
+	callIndex: number;
+	bodyStart: number;
+	bodyEnd: number;
+}
+
 type Redactor = (value: string) => string;
 
 function finalName(name: string): string {
 	return name.split(".").at(-1) ?? name;
+}
+
+function isAirflowImport(imports: ImportResolver, rawName: string): boolean {
+	const resolved = imports.resolve(rawName);
+	return (
+		resolved.startsWith("airflow.") ||
+		(resolved === rawName && imports.hasAirflowImport)
+	);
 }
 
 function isAirflowSymbol(
@@ -78,13 +95,39 @@ function isAirflowSymbol(
 	expected: string,
 ): boolean {
 	const resolved = imports.resolve(rawName);
-	if (finalName(resolved) !== expected) {
+	if (finalName(resolved) === expected && isAirflowImport(imports, rawName)) {
+		return true;
+	}
+	if (expected !== "task") {
 		return false;
 	}
-	return (
-		resolved.startsWith("airflow.") ||
-		(resolved === rawName && imports.hasAirflowImport)
-	);
+	const parts = rawName.split(".");
+	if (parts.length < 2) {
+		return false;
+	}
+	const base = parts[0];
+	if (base === undefined) {
+		return false;
+	}
+	const baseResolved = imports.resolve(base);
+	return finalName(baseResolved) === expected && isAirflowImport(imports, base);
+}
+
+function taskForCall(
+	call: CallInfo,
+	taskDefinitions: ReadonlyMap<string, TaskDefinition>,
+): TaskDefinition | null {
+	const direct = taskDefinitions.get(finalName(call.name));
+	if (direct !== undefined) {
+		return direct;
+	}
+	const parts = call.name.split(".");
+	const method = parts.at(-1);
+	if (method !== "expand" && method !== "map") {
+		return null;
+	}
+	const base = parts.at(-2);
+	return base === undefined ? null : (taskDefinitions.get(base) ?? null);
 }
 
 function decoratedFunctions(
@@ -272,6 +315,7 @@ function newDag(
 		bodyEnd,
 		variables: new Set<string>(),
 		tasks: [],
+		taskIndexes: new Map<string, number>(),
 		taskGroups: [],
 		dependencies: [],
 		producedAssets: [],
@@ -359,6 +403,17 @@ export function extractAirflowDags(
 	const dags: DagBuilder[] = [];
 	const taskDefinitions = new Map<string, TaskDefinition>();
 	const groupDefinitions = new Map<string, GroupDefinition>();
+	const contextGroups: ContextGroup[] = [];
+	const dagVariableDeclarations: Array<{
+		name: string;
+		dag: DagBuilder;
+		index: number;
+	}> = [];
+	const pendingOperatorDependencies: Array<{
+		call: CallInfo;
+		owner: DagBuilder;
+		id: string;
+	}> = [];
 	const taskOwners = new Map<string, Set<DagBuilder>>();
 	const variableTasks = new Map<
 		string,
@@ -384,6 +439,12 @@ export function extractAirflowDags(
 	};
 	const addTask = (owner: DagBuilder, definition: TaskDefinition): void => {
 		owner.tasks.push({ ...definition.task });
+		if (definition.index >= 0) {
+			const existing = owner.taskIndexes.get(definition.task.id);
+			if (existing === undefined || definition.index < existing) {
+				owner.taskIndexes.set(definition.task.id, definition.index);
+			}
+		}
 		let owners = taskOwners.get(definition.task.id);
 		if (owners === undefined) {
 			owners = new Set<DagBuilder>();
@@ -409,6 +470,83 @@ export function extractAirflowDags(
 				basis: "heuristic",
 				confidence: "medium",
 			});
+		}
+	};
+
+	const collectTaskReferences = (
+		segment: Segment,
+		owner: DagBuilder | null,
+	): string[] => {
+		const refs = new Set<string>();
+		for (let index = segment.start; index < segment.end; index += 1) {
+			const token = tokens[index];
+			if (token?.kind !== "identifier") {
+				continue;
+			}
+			if (tokens[index - 1]?.value === ".") {
+				continue;
+			}
+			if (tokens[index + 1]?.value === "=") {
+				continue;
+			}
+			const variable = variableTasks.get(token.value);
+			if (
+				variable !== undefined &&
+				(owner === null || variable.owner === null || variable.owner === owner)
+			) {
+				for (const id of variable.tasks) {
+					refs.add(id);
+				}
+			}
+			const next = tokens[index + 1]?.value;
+			if (next === "(" || next === ".") {
+				const nested = parseCall(tokens, index);
+				const nestedTask =
+					nested === null ? null : taskForCall(nested, taskDefinitions);
+				if (nestedTask !== null) {
+					refs.add(nestedTask.task.id);
+					if (nested !== null) {
+						index = nested.close;
+					}
+				}
+			}
+		}
+		return [...refs];
+	};
+
+	const addImplicitDependencies = (
+		call: CallInfo,
+		owner: DagBuilder,
+		targetId: string,
+	): void => {
+		const sourceToken = tokens[call.start];
+		if (sourceToken === undefined) {
+			return;
+		}
+		const source = sourceFor(relativePath, sourceToken);
+		const seen = new Set<string>();
+		const argumentSegments: Segment[] = [...call.args];
+		let cursor = call.close + 1;
+		while (
+			tokens[cursor]?.value === "." &&
+			tokens[cursor + 1]?.kind === "identifier" &&
+			tokens[cursor + 2]?.value === "("
+		) {
+			const chained = parseCall(tokens, cursor + 1);
+			if (chained === null) {
+				break;
+			}
+			argumentSegments.push(...chained.args);
+			cursor = chained.close + 1;
+		}
+		for (const argument of argumentSegments) {
+			for (const fromId of collectTaskReferences(argument, owner)) {
+				if (fromId === targetId || seen.has(fromId)) {
+					continue;
+				}
+				seen.add(fromId);
+				owner.dependencies.push({ from: fromId, to: targetId, source });
+			}
 		}
 	};
 
@@ -464,6 +602,11 @@ export function extractAirflowDags(
 		const variable = assignmentVariable(tokens, call) ?? block.variable;
 		if (variable !== null) {
 			dag.variables.add(variable);
+			dagVariableDeclarations.push({
+				name: variable,
+				dag,
+				index: call.start,
+			});
 		}
 		addScheduledAssets(dag, scheduled.consumed);
 		dags.push(dag);
@@ -499,6 +642,65 @@ export function extractAirflowDags(
 		);
 		addScheduledAssets(dag, scheduled.consumed);
 		dags.push(dag);
+	}
+
+	for (let index = 0; index < tokens.length; index += 1) {
+		if (tokens[index]?.value !== "with" || !tokens[index]?.lineStart) {
+			continue;
+		}
+		const variable = tokens[index + 1];
+		if (variable?.kind !== "identifier" || tokens[index + 2]?.value !== ":") {
+			continue;
+		}
+		const declaration = dagVariableDeclarations
+			.filter(
+				(candidate) =>
+					candidate.name === variable.value &&
+					candidate.index < index &&
+					candidate.dag.bodyStart < 0,
+			)
+			.sort((left, right) => right.index - left.index)[0];
+		if (declaration === undefined) {
+			continue;
+		}
+		declaration.dag.bodyStart = index + 3;
+		declaration.dag.bodyEnd = findBlockEnd(
+			tokens,
+			index + 2,
+			tokens[index]?.column ?? 0,
+		);
+	}
+
+	for (let index = 0; index < tokens.length; index += 1) {
+		if (
+			tokens[index - 1]?.value === "." ||
+			tokens[index]?.kind !== "identifier"
+		) {
+			continue;
+		}
+		const call = parseCall(tokens, index);
+		if (call === null || !isAirflowSymbol(imports, call.name, "TaskGroup")) {
+			continue;
+		}
+		const block = withBlock(tokens, call);
+		if (block.bodyStart < 0) {
+			continue;
+		}
+		const idSegment =
+			keywordArgument(tokens, call, "group_id") ??
+			positionalArguments(tokens, call)[0];
+		const idValue =
+			idSegment === undefined ? undefined : assets.string(idSegment);
+		if (typeof idValue !== "string" || idValue.length === 0) {
+			continue;
+		}
+		contextGroups.push({
+			id: idValue,
+			variable: block.variable,
+			callIndex: index,
+			bodyStart: block.bodyStart,
+			bodyEnd: block.bodyEnd,
+		});
 	}
 
 	for (const definition of functions) {
@@ -614,15 +816,21 @@ export function extractAirflowDags(
 		if (call === null) {
 			continue;
 		}
-		const resolved = imports.resolve(call.name);
-		const operator = finalName(resolved);
-		if (
-			!(operator.endsWith("Operator") || operator.endsWith("Sensor")) ||
-			!(
-				resolved.startsWith("airflow.") ||
-				(resolved === call.name && imports.hasAirflowImport)
-			)
-		) {
+		let operator = finalName(imports.resolve(call.name));
+		if (!(operator.endsWith("Operator") || operator.endsWith("Sensor"))) {
+			const parts = call.name.split(".");
+			const method = parts.at(-1);
+			if (
+				parts.length >= 2 &&
+				(method === "partial" ||
+					method === "expand" ||
+					method === "expand_kwargs" ||
+					method === "map")
+			) {
+				operator = finalName(imports.resolve(parts.slice(0, -1).join(".")));
+			}
+		}
+		if (!(operator.endsWith("Operator") || operator.endsWith("Sensor"))) {
 			continue;
 		}
 		const idSegment = keywordArgument(tokens, call, "task_id");
@@ -659,6 +867,7 @@ export function extractAirflowDags(
 			implicitAsset: null,
 		};
 		addTask(owner, definition);
+		pendingOperatorDependencies.push({ call, owner, id });
 		const variable = assignmentVariable(tokens, call);
 		if (variable !== null) {
 			rememberVariable(variable, owner, [id]);
@@ -671,8 +880,8 @@ export function extractAirflowDags(
 		seenGroups = new Set<string>(),
 	): string[] => {
 		const localName = finalName(call.name);
-		const task = taskDefinitions.get(localName);
-		if (task !== undefined) {
+		const task = taskForCall(call, taskDefinitions);
+		if (task !== null) {
 			addTask(owner, task);
 			return [task.task.id];
 		}
@@ -706,6 +915,10 @@ export function extractAirflowDags(
 			}
 			const ids = includeCall(nested, owner, seenGroups);
 			included.push(...ids);
+			const nestedTask = taskForCall(nested, taskDefinitions);
+			if (nestedTask !== null) {
+				addImplicitDependencies(nested, owner, nestedTask.task.id);
+			}
 			const variable = assignmentVariable(tokens, nested);
 			if (variable !== null) {
 				rememberVariable(variable, owner, ids);
@@ -727,6 +940,15 @@ export function extractAirflowDags(
 				dag.taskGroups.push(group.id);
 			}
 		}
+		for (const group of contextGroups) {
+			if (
+				group.callIndex >= dag.bodyStart &&
+				group.callIndex < dag.bodyEnd &&
+				!ownerHasGroup(dag, group.id)
+			) {
+				dag.taskGroups.push(group.id);
+			}
+		}
 		for (let index = dag.bodyStart; index < dag.bodyEnd; index += 1) {
 			if (tokens[index - 1]?.value === ".") {
 				continue;
@@ -736,11 +958,19 @@ export function extractAirflowDags(
 				continue;
 			}
 			const ids = includeCall(call, dag);
+			const callTask = taskForCall(call, taskDefinitions);
+			if (callTask !== null) {
+				addImplicitDependencies(call, dag, callTask.task.id);
+			}
 			const variable = assignmentVariable(tokens, call);
 			if (variable !== null) {
 				rememberVariable(variable, dag, ids);
 			}
 		}
+	}
+
+	for (const pending of pendingOperatorDependencies) {
+		addImplicitDependencies(pending.call, pending.owner, pending.id);
 	}
 
 	const resolveReference = (
@@ -760,9 +990,9 @@ export function extractAirflowDags(
 			if (contextOwner !== null) {
 				return includeCall(call, contextOwner);
 			}
-			const task = taskDefinitions.get(finalName(call.name));
+			const task = taskForCall(call, taskDefinitions);
 			const group = groupDefinitions.get(finalName(call.name));
-			if (task !== undefined) {
+			if (task !== null) {
 				return [task.task.id];
 			}
 			if (group !== undefined) {
@@ -784,17 +1014,34 @@ export function extractAirflowDags(
 			return [];
 		}
 		const variable = variableTasks.get(identifier.value);
-		if (variable === undefined) {
-			return [];
+		if (variable !== undefined) {
+			if (
+				contextOwner !== null &&
+				variable.owner !== null &&
+				variable.owner !== contextOwner
+			) {
+				return [];
+			}
+			return [...variable.tasks];
 		}
-		if (
-			contextOwner !== null &&
-			variable.owner !== null &&
-			variable.owner !== contextOwner
-		) {
-			return [];
+		for (const group of contextGroups) {
+			if (group.variable !== identifier.value) {
+				continue;
+			}
+			const groupOwner = containingDag(dags, group.callIndex);
+			if (
+				groupOwner === null ||
+				(contextOwner !== null && groupOwner !== contextOwner)
+			) {
+				continue;
+			}
+			return [...groupOwner.taskIndexes.entries()]
+				.filter(
+					([, index]) => index >= group.bodyStart && index < group.bodyEnd,
+				)
+				.map(([id]) => id);
 		}
-		return [...variable.tasks];
+		return [];
 	};
 
 	for (let operator = 0; operator < tokens.length; operator += 1) {

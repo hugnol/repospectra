@@ -61,25 +61,25 @@ Compatibility rules:
 
 ### `components[]`
 
-| Field          | Type                              | Semantics                                                                                                                                                                                                                                     |
-| -------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | non-empty string                  | Component identity: POSIX relative directory from repo root (`"."` for root). Graph edges reference `id`, never names.                                                                                                                        |
-| `name`         | non-empty string                  | Display name derived from package/module/project metadata, or directory basename fallback.                                                                                                                                                    |
-| `path`         | non-empty string                  | POSIX relative component directory (same as `id`).                                                                                                                                                                                            |
-| `kind`         | enum                              | `application`, `service`, `library`, `tool`, `workspace-root`, or `unknown`.                                                                                                                                                                  |
-| `ecosystem`    | non-empty string                  | `node`, `java`, `python`, `go`, `rust`, or `unknown` for the fallback root.                                                                                                                                                                   |
-| `language`     | string or `null`                  | Primary component language (`typescript`, `javascript`, `java`, `kotlin`, `python`, `go`, `rust`, etc.) or `null`.                                                                                                                            |
-| `runtime`      | `RuntimeInfo` or `null`, optional | Additive optional field: `{ name, version: string \| null, basis }`; currently emitted by Java/Kotlin, Python, Go, and Rust when detected; omitted by Node.                                                                                   |
-| `entrypoints`  | string[]                          | Relative entrypoint file patterns/paths, unique and sorted.                                                                                                                                                                                   |
-| `scripts`      | map string→string                 | Script names to command values, keys sorted. Values are redacted where derived from scanned files; Markdown shows names only.                                                                                                                 |
-| `dependencies` | object                            | `{ runtime: Dependency[], dev: Dependency[], internal: Dependency[] }`. Each list is deduped by `name` (first occurrence wins) and sorted by `name`. Internal workspace/module dependencies are referenced by component ids in `graph.edges`. |
-| `frameworks`   | `Framework[]`                     | Curated dependency fingerprints: `{ name, version: string \| null, basis }`, deduped by name/version/basis and sorted by name, version, basis.                                                                                                |
-| `env`          | `EnvVar[]`                        | Environment variable names only, deduped by name (basis precedence) and sorted by name.                                                                                                                                                       |
-| `config`       | `{ keys, profiles, basePath }`    | Config keys and profiles (names only), and optional redacted Spring context path as `basePath` (never rewritten into routes). `keys`/`profiles` unique sorted; `basePath` string or `null`.                                                   |
-| `routes`       | `Route[]`                         | Heuristic route findings, deduped by path/method/source/framework and sorted by path, method, source, framework.                                                                                                                              |
-| `database`     | object or `null`                  | `{ engine, orm, migrations, tables }` or `null` when no database facts are found.                                                                                                                                                             |
-| `docs`         | `{ readme, files }`               | `readme`: nearest README path (candidate order `README.md`, `readme.md`, `README`, `README.mdx`) or `null`; `files`: additive `string[]` of owned docs files, unique sorted, capped at 100 per component.                                     |
-| `airflow`      | `AirflowInfo`, optional           | Additive Airflow DAG/plugin/connection facts. Omitted when no Airflow facts are found.                                                                                                                                                        |
+| Field          | Type                              | Semantics                                                                                                                                                                                                                                        |
+| -------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`           | non-empty string                  | Component identity: POSIX relative directory from repo root (`"."` for root). Graph edges reference `id`, never names.                                                                                                                           |
+| `name`         | non-empty string                  | Display name derived from package/module/project metadata, or directory basename fallback.                                                                                                                                                       |
+| `path`         | non-empty string                  | POSIX relative component directory (same as `id`).                                                                                                                                                                                               |
+| `kind`         | enum                              | `application`, `service`, `library`, `tool`, `workspace-root`, or `unknown`.                                                                                                                                                                     |
+| `ecosystem`    | non-empty string                  | `node`, `java`, `python`, `go`, `rust`, or `unknown` for the fallback root.                                                                                                                                                                      |
+| `language`     | string or `null`                  | Primary component language (`typescript`, `javascript`, `java`, `kotlin`, `python`, `go`, `rust`, etc.) or `null`.                                                                                                                               |
+| `runtime`      | `RuntimeInfo` or `null`, optional | Additive optional field: `{ name, version: string \| null, basis }`; currently emitted by Java/Kotlin, Python, Go, and Rust when detected; omitted by Node.                                                                                      |
+| `entrypoints`  | string[]                          | Relative entrypoint file patterns/paths, unique and sorted.                                                                                                                                                                                      |
+| `scripts`      | map string→string                 | Script names to command values, keys sorted. Values are redacted where derived from scanned files; Markdown shows names only.                                                                                                                    |
+| `dependencies` | object                            | `{ runtime: Dependency[], dev: Dependency[], internal: Dependency[] }`. Each list is deduped by `name` (first occurrence wins) and sorted by `name`. Internal workspace/module dependencies are referenced by component ids in `graph.edges`.    |
+| `frameworks`   | `Framework[]`                     | Curated dependency fingerprints: `{ name, version: string \| null, basis }`, deduped by name/version/basis and sorted by name, version, basis. Airflow facts without a declared Airflow dependency add a heuristic `apache-airflow` fingerprint. |
+| `env`          | `EnvVar[]`                        | Environment variable names only, deduped by name (basis precedence) and sorted by name.                                                                                                                                                          |
+| `config`       | `{ keys, profiles, basePath }`    | Config keys and profiles (names only), and optional redacted Spring context path as `basePath` (never rewritten into routes). `keys`/`profiles` unique sorted; `basePath` string or `null`.                                                      |
+| `routes`       | `Route[]`                         | Heuristic route findings, deduped by path/method/source/framework and sorted by path, method, source, framework.                                                                                                                                 |
+| `database`     | object or `null`                  | `{ engine, orm, migrations, tables }` or `null` when no database facts are found.                                                                                                                                                                |
+| `docs`         | `{ readme, files }`               | `readme`: nearest README path (candidate order `README.md`, `readme.md`, `README`, `README.mdx`) or `null`; `files`: additive `string[]` of owned docs files, unique sorted, capped at 100 per component.                                        |
+| `airflow`      | `AirflowInfo`, optional           | Additive Airflow DAG/plugin/connection facts. Omitted when no Airflow facts are found.                                                                                                                                                           |
 
 #### `Dependency`
 
@@ -136,18 +136,18 @@ references. Airflow relationships never become `graph.edges`.
 
 Each DAG has:
 
-| Field            | Type                     | Semantics                                                                                  |
-| ---------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| `id`             | non-empty string         | Static classic/TaskFlow DAG ID, or the decorated function/asset name when implicit.        |
-| `source`         | string                   | Constructor/decorator `path:line`.                                                         |
-| `schedule`       | string or `null`         | Static `schedule`/`schedule_interval` string; asset-based or dynamic schedules are `null`. |
-| `tasks`          | `AirflowTask[]`          | `{ id, operator, source }`; TaskFlow operators are `@task` or `@asset`.                    |
-| `taskGroups`     | string[]                 | Static task-group IDs, unique and sorted.                                                  |
-| `dependencies`   | `AirflowDependency[]`    | `{ from, to, source }` task-ID pairs from static `>>`/`<<` expressions.                    |
-| `producedAssets` | `AirflowProducedAsset[]` | Static outlets and implicit `@asset` outputs.                                              |
-| `consumedAssets` | `AirflowConsumedAsset[]` | Static inlets and asset-based schedules.                                                   |
-| `basis`          | `"heuristic"`            | Static source analysis provenance.                                                         |
-| `confidence`     | `"medium"`               | Confidence for statically known facts.                                                     |
+| Field            | Type                     | Semantics                                                                                         |
+| ---------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `id`             | non-empty string         | Static classic/TaskFlow DAG ID, or the decorated function/asset name when implicit.               |
+| `source`         | string                   | Constructor/decorator `path:line`.                                                                |
+| `schedule`       | string or `null`         | Static `schedule`/`schedule_interval` string; asset-based or dynamic schedules are `null`.        |
+| `tasks`          | `AirflowTask[]`          | `{ id, operator, source }`; TaskFlow operators are `@task` or `@asset`.                           |
+| `taskGroups`     | string[]                 | Static task-group IDs, unique and sorted.                                                         |
+| `dependencies`   | `AirflowDependency[]`    | `{ from, to, source }` task-ID pairs from static `>>`/`<<` and TaskFlow/XCom argument references. |
+| `producedAssets` | `AirflowProducedAsset[]` | Static outlets and implicit `@asset` outputs.                                                     |
+| `consumedAssets` | `AirflowConsumedAsset[]` | Static inlets and asset-based schedules.                                                          |
+| `basis`          | `"heuristic"`            | Static source analysis provenance.                                                                |
+| `confidence`     | `"medium"`               | Confidence for statically known facts.                                                            |
 
 Produced assets contain nullable `name`, `uri`, and `group`, a sorted unique
 `tasks` array of producer task IDs, `source`, `basis`, and `confidence`. Equal

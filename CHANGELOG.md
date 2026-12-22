@@ -11,13 +11,18 @@ and this project adheres to
 ### Added
 
 - Static Airflow support inside the Python detector for classic and TaskFlow
-  DAGs, schedules, tasks/task groups, task dependencies, produced/consumed
-  assets, plugins, and connection IDs. The additive optional `components[].airflow`
-  field keeps `schemaVersion` at 1; JSON and Markdown render the new facts.
+  DAGs, schedules, tasks/task groups, explicit and implicit TaskFlow/XCom task
+  dependencies, produced/consumed assets, plugins, and connection IDs. The
+  additive optional `components[].airflow` field keeps `schemaVersion` at 1;
+  JSON and Markdown render the new facts. Supports `with dag:` blocks,
+  `with TaskGroup(...)` context groups, `@task.*` decorator variants,
+  provider/third-party operator imports, and mapped operator chains.
 - `detectors.airflow` (default `true`) gates Airflow extraction together with
   `detectors.python`. Python stack presets include Airflow without introducing
   a separate stack name.
 - Airflow fixture, focused tests, and JSON/Markdown goldens covering aliases,
+  implicit TaskFlow dependencies, task-group context blocks, mapped operators,
+  custom operator imports, heuristic framework fallback,
   multi-producer assets, dynamic skips, deterministic merging, and asset URI
   userinfo/query/fragment removal followed by secret redaction.
 

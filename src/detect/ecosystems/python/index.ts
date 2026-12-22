@@ -369,7 +369,13 @@ export async function detectPython(
 			...(mainEntrypointsByOwner.get(dir) ?? []),
 			...aggregate.airflowEntrypoints,
 		]).filter((relativePath) => !isTestSource(relativePath));
-		const frameworks = detectFrameworks(facts, context.detectors.airflow);
+		const frameworks = detectFrameworks(
+			facts,
+			context.detectors.airflow,
+			aggregate.airflowDags.length > 0 ||
+				aggregate.airflowPlugins.length > 0 ||
+				aggregate.airflowConnections.length > 0,
+		);
 		const runtime = detectRuntime(facts);
 		const fallbackName =
 			dir === "."

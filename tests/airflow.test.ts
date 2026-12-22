@@ -56,6 +56,7 @@ describe("Airflow Python sub-detector", () => {
 		const component = rootComponent(manifest);
 		assert.deepEqual(component.entrypoints, [
 			"dags/classic_pipeline.py",
+			"dags/custom_and_groups.py",
 			"dags/taskflow_pipeline.py",
 			"src/dags/asset_pipeline.py",
 		]);
@@ -66,10 +67,14 @@ describe("Airflow Python sub-detector", () => {
 		assert.deepEqual(
 			component.airflow?.dags.map((item) => item.id),
 			[
+				"branching_flow",
 				"classic_orders",
 				"dynamic_schedule",
+				"grouped_orders",
+				"mapped_orders",
 				"modeled_orders",
 				"seed_orders",
+				"standalone_orders",
 				"taskflow_orders",
 			],
 		);
@@ -174,6 +179,66 @@ describe("Airflow Python sub-detector", () => {
 				["daily-orders", null, "schedule"],
 				["legacy-orders", null, "schedule"],
 			],
+		);
+
+		const grouped = dag(component, "grouped_orders");
+		assert.deepEqual(
+			grouped.tasks.map((task) => [task.id, task.operator]),
+			[
+				["finish", "VendorOperator"],
+				["first", "@task"],
+				["second", "@task"],
+				["start", "VendorOperator"],
+			],
+		);
+		assert.deepEqual(grouped.taskGroups, ["transform"]);
+		assert.deepEqual(
+			grouped.dependencies.map((dependency) => [
+				dependency.from,
+				dependency.to,
+			]),
+			[
+				["first", "finish"],
+				["first", "second"],
+				["second", "finish"],
+				["start", "first"],
+				["start", "second"],
+			],
+		);
+
+		const branching = dag(component, "branching_flow");
+		assert.deepEqual(
+			branching.tasks.map((task) => [task.id, task.operator]),
+			[
+				["choose", "@task"],
+				["left", "@task"],
+			],
+		);
+		assert.deepEqual(
+			branching.dependencies.map((dependency) => [
+				dependency.from,
+				dependency.to,
+			]),
+			[["choose", "left"]],
+		);
+
+		const mapped = dag(component, "mapped_orders");
+		assert.deepEqual(
+			mapped.tasks.map((task) => [task.id, task.operator]),
+			[
+				["mapped", "VendorOperator"],
+				["produce", "@task"],
+			],
+		);
+		assert.deepEqual(
+			mapped.dependencies.map((dependency) => [dependency.from, dependency.to]),
+			[["produce", "mapped"]],
+		);
+
+		const standalone = dag(component, "standalone_orders");
+		assert.deepEqual(
+			standalone.tasks.map((task) => [task.id, task.operator]),
+			[["only", "VendorOperator"]],
 		);
 
 		const seed = dag(component, "seed_orders");
@@ -287,9 +352,39 @@ with DAG("flagged_dag", schedule="@once") as dag:
 		}
 	});
 
+	it("adds a heuristic Airflow framework when DAGs have no declared dependency", async () => {
+		const root = await makeTempDir("repospectra-airflow-framework-");
+		try {
+			await writeFile(
+				root,
+				"dags/pipeline.py",
+				`from airflow.sdk import DAG
+from airflow.providers.standard.operators.empty import EmptyOperator
+
+with DAG("framework_dag", schedule="@daily") as dag:
+    EmptyOperator(task_id="only_task")
+`,
+			);
+			const component = rootComponent((await scanJson(root)).manifest);
+			assert.deepEqual(component.frameworks, [
+				{
+					name: "apache-airflow",
+					version: null,
+					basis: "heuristic",
+				},
+			]);
+			assert.deepEqual(
+				component.airflow?.dags.map((item) => item.id),
+				["framework_dag"],
+			);
+		} finally {
+			await removeTempDir(root);
+		}
+	});
+
 	it("keeps medium Airflow facts in strict mode and validates source paths", async () => {
 		const { manifest } = await scanJson(AIRFLOW_FIXTURE, ["--strict"]);
-		assert.equal(rootComponent(manifest).airflow?.dags.length, 5);
+		assert.equal(rootComponent(manifest).airflow?.dags.length, 9);
 		const invalid = structuredClone(manifest);
 		const sourceDag = rootComponent(invalid).airflow?.dags[0];
 		assert.ok(sourceDag);
