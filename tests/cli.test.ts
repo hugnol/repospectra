@@ -47,7 +47,7 @@ describe("cli", () => {
 			cliPath,
 			"--version",
 		]);
-		assert.equal(stdout.trim(), "0.1.0");
+		assert.equal(stdout.trim(), "0.2.0");
 	});
 
 	it("--help lists implemented commands and scan flags", async () => {

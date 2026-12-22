@@ -5,7 +5,7 @@ CI. `scan --check` renders the manifest in memory, never writes files, and exits
 `1` when configured outputs are missing or stale. That makes it safe for local
 checks, pre-commit hooks, and pipeline gates.
 
-CI examples below pin `repospectra@0.1.0`; update the version when releasing.
+CI examples below pin `repospectra@0.2.0`; update the version when releasing.
 See the [configuration guide](configuration.md) for detector flags, stack
 presets, and limits.
 
@@ -107,7 +107,7 @@ repos:
 ```
 
 `npx --no-install` requires `repospectra` in the project's local dependencies.
-Use `npx --yes repospectra@0.1.0` if you prefer a pinned one-off install.
+Use `npx --yes repospectra@0.2.0` if you prefer a pinned one-off install.
 
 ### Husky
 
@@ -131,15 +131,15 @@ Copyable templates live under [`examples/ci/`](../examples/ci/):
 Each template sets up Node 20 and checks committed manifests with:
 
 ```bash
-npx --yes repospectra@0.1.0 scan . --check --strict
+npx --yes repospectra@0.2.0 scan . --check --strict
 ```
 
 If the repository only wants to publish manifests as CI artifacts, replace the
 check command with generation and validation:
 
 ```bash
-npx --yes repospectra@0.1.0 scan . --strict
-npx --yes repospectra@0.1.0 validate repospectra.json
+npx --yes repospectra@0.2.0 scan . --strict
+npx --yes repospectra@0.2.0 validate repospectra.json
 ```
 
 Then archive `repospectra.json` and `repospectra.md` using the CI provider's
