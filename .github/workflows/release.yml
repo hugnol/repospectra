@@ -63,6 +63,10 @@ jobs:
       - name: Smoke-test packed tarball
         run: |
           TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
+          if [ -z "$TARBALL" ]; then
+            echo "No tarball found in package-dist" >&2
+            exit 1
+          fi
           node scripts/smoke-package.mjs "$TARBALL"
 
       - name: Check whether version is already published
@@ -80,7 +84,13 @@ jobs:
         if: steps.published.outputs.already_published != 'true'
         run: |
           TARBALL=$(find package-dist -maxdepth 1 -name '*.tgz' -print -quit)
-          npm publish "$TARBALL" --provenance --access public --registry https://registry.npmjs.org
+          if [ -z "$TARBALL" ]; then
+            echo "No tarball found in package-dist" >&2
+            exit 1
+          fi
+          # npm treats a bare relative owner/repo path as a GitHub shorthand;
+          # use an absolute path so it always publishes the local tarball.
+          npm publish "$PWD/$TARBALL" --provenance --access public --registry https://registry.npmjs.org
 
       - name: Verify published version
         run: |
