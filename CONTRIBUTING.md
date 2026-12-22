@@ -128,6 +128,8 @@ stable.
   push changes directly to `main`.
 - Keep changes focused and scoped; avoid unrelated refactors in the same pull
   request.
+- Use the pull request template (`.github/PULL_REQUEST_TEMPLATE.md`) and
+  complete all sections accurately.
 - Include tests for behavior changes and update docs where relevant.
 - Provide a clear summary: what changed, why, how it was verified, and any
   notable trade-offs or follow-ups.
