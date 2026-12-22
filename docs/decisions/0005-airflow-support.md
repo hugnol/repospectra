@@ -52,7 +52,9 @@ There is no `--stack airflow`: selecting `python` enables Airflow and selecting
 only other ecosystems disables it. Stack selection overrides this flag along
 with ecosystem flags; shared `routes`/`database`/`config`/`docs` behavior remains
 independent. Airflow dependency fingerprints cover `apache-airflow` and
-`apache-airflow-providers-*` while the flag is enabled.
+`apache-airflow-providers-*` while the flag is enabled; when Airflow facts exist
+without a declared dependency, a heuristic `apache-airflow` fingerprint is
+added.
 
 Airflow reads use existing Python deepest-component ownership, source filtering,
 deny-list enforcement, binary handling, and size limits. Statically relevant
@@ -62,10 +64,15 @@ DAG files under `dags/` and `src/dags/` become entrypoints.
 
 Use a TypeScript tokenizer/lightweight parser over masked Python source. Do not
 import modules, invoke Python, resolve runtime factories, or use the network.
-Support classic `DAG(...)`, TaskFlow decorators, `*Operator`/`*Sensor`
-constructors and import/provider aliases, static `task_id`/function names,
-identifier/list `>>`/`<<` dependencies, `AirflowPlugin` subclasses,
-`AIRFLOW_CONN_*` names, and static `get_connection` arguments.
+Support classic `DAG(...)` (including `with DAG(...) as dag` and
+`dag = DAG(...); with dag:`), TaskFlow `@dag`/`@task`/`@task_group` decorators
+(including `@task.*` variants and `.expand`/`.map`), `with TaskGroup(...)`
+context blocks, `*Operator`/`*Sensor` constructors from Airflow, provider,
+third-party, local, and aliased imports (including
+`.partial(...).expand_kwargs(...)` chains), static `task_id`/function names,
+identifier/list `>>`/`<<` and implicit TaskFlow/XCom argument dependencies,
+`AirflowPlugin` subclasses, `AIRFLOW_CONN_*` names, and static
+`get_connection` arguments.
 
 Support static string schedules; dynamic and asset-based schedules emit `null`.
 Resolve `Asset`, Airflow 2.x `Dataset`, simple `AssetAlias`/`DatasetAlias`, and
@@ -87,6 +94,7 @@ schema validation, flags, stacks, duplicate merges, sorting, and determinism in
 The existing Node golden must remain unchanged.
 
 Dynamic metaprogramming, generated tasks/dependencies, broad cross-file
-resolution, custom execution semantics, and upstream `apache/airflow` monorepo
-hardening remain follow-up work. All findings are heuristic/medium rather than
-claims of runtime equivalence.
+resolution, custom task-function/task-group library expansion, custom execution
+semantics, and upstream `apache/airflow` monorepo scale/noise hardening remain
+follow-up work. All findings are heuristic/medium rather than claims of runtime
+equivalence.

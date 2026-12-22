@@ -329,19 +329,29 @@ and always parsed for names only.
   extractors. Tests, docs/examples, noise, and build directories are skipped.
 - Frameworks: declared `apache-airflow` and `apache-airflow-providers-*`
   dependencies become framework fingerprints only while the Airflow flag is
-  enabled. Dependencies themselves remain visible when it is disabled.
-- DAGs and entrypoints: classic `DAG(...)`, aliased constructors, `with` blocks,
-  and `dag=` task ownership are supported alongside TaskFlow `@dag`, `@task`,
-  `@task_group`, and `@asset`. DAG IDs come from static arguments or decorated
-  function names; operator task IDs come from `task_id`, and TaskFlow IDs from
-  `task_id` or function names. `*Operator`/`*Sensor` constructors include
-  provider/import aliases. TaskFlow operators are `@task`/`@asset`. Standalone
-  `@asset` functions are represented as asset-backed DAGs. Relevant files under
-  `dags/` or `src/dags/` become entrypoints only when a DAG was statically found.
+  enabled. Dependencies themselves remain visible when it is disabled. If DAG,
+  plugin, or connection facts are found without a declared Airflow dependency,
+  a heuristic `apache-airflow` framework with null version is added.
+- DAGs and entrypoints: classic `DAG(...)`, aliased constructors, `with
+  DAG(...) as dag`, `dag = DAG(...); with dag:`, and `dag=` task ownership are
+  supported alongside TaskFlow `@dag`, `@task` (including decorator variants
+  such as `@task.branch`, `@task.virtualenv`, and `@task.stub`), `@task_group`,
+  and `@asset`. DAG IDs come from static arguments or decorated function names;
+  operator task IDs come from `task_id`, and TaskFlow IDs from `task_id` or
+  function names. `*Operator`/`*Sensor` constructors include Airflow, provider,
+  third-party, local, and import-aliased operator classes, plus
+  `.partial(...).expand(...)`/`expand_kwargs`/`map` chains. TaskFlow operators
+  are `@task`/`@asset`. Standalone `@asset` functions are represented as
+  asset-backed DAGs. Relevant files under `dags/` or `src/dags/` become
+  entrypoints only when a DAG was statically found.
 - Schedules and dependencies: static `schedule`/`schedule_interval` strings are
   emitted; dynamic and asset-based schedules have `schedule: null`. Static `>>`
   and `<<` expressions resolve identifiers, TaskFlow calls, task-group members,
-  and lists. Same-file task-group calls include their statically defined tasks.
+  task-group context-manager variables, and lists. Same-file task-group
+  decorators and `with TaskGroup(...)` blocks include their statically defined
+  tasks. Implicit TaskFlow/XCom argument references (including `.expand`/`.map`
+  variables, `.output` references, and chained mapped operator arguments) add
+  static `from -> to` dependencies without evaluating callables.
 - Assets: operator/TaskFlow `outlets=[...]` produce assets, `inlets=[...]`
   consume them with `via: "inlet"`, and asset-based `schedule=[...]` consumes
   them with `via: "schedule"`. Implicit `@asset` outputs use the function name
@@ -359,7 +369,10 @@ and always parsed for names only.
   dynamically concatenated values, computed inlet/outlet collections, dynamic
   DAG/task IDs, unresolved cross-file asset instances/aliases, and runtime DAG
   factories are skipped. Dynamic schedules alone still yield a DAG with a null
-  schedule. No Python module is imported or executed.
+  schedule. No Python module is imported or executed. Tasks created only by
+  custom runtime task-function libraries (for example Astro SDK `aql.*` calls)
+  and custom task-group classes whose expansion is not statically visible are
+  not guessed.
 - Scope: this pass targets typical Airflow DAG/application repositories and
   common static layouts, not every dynamic Airflow metaprogramming pattern.
   Hardening against the upstream `apache/airflow` monorepo, broader cross-file

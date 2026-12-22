@@ -16,7 +16,7 @@
     "languages": [
       {
         "name": "python",
-        "files": 6
+        "files": 7
       }
     ],
     "runtimes": [
@@ -59,6 +59,7 @@
       },
       "entrypoints": [
         "dags/classic_pipeline.py",
+        "dags/custom_and_groups.py",
         "dags/taskflow_pipeline.py",
         "src/dags/asset_pipeline.py"
       ],
@@ -120,6 +121,35 @@
       },
       "airflow": {
         "dags": [
+          {
+            "id": "branching_flow",
+            "source": "dags/custom_and_groups.py:23",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "choose",
+                "operator": "@task",
+                "source": "dags/custom_and_groups.py:25"
+              },
+              {
+                "id": "left",
+                "operator": "@task",
+                "source": "dags/custom_and_groups.py:29"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [
+              {
+                "from": "choose",
+                "to": "left",
+                "source": "dags/custom_and_groups.py:34"
+              }
+            ],
+            "producedAssets": [],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
           {
             "id": "classic_orders",
             "source": "dags/classic_pipeline.py:25",
@@ -225,6 +255,96 @@
             "confidence": "medium"
           },
           {
+            "id": "grouped_orders",
+            "source": "dags/custom_and_groups.py:5",
+            "schedule": "@hourly",
+            "tasks": [
+              {
+                "id": "finish",
+                "operator": "VendorOperator",
+                "source": "dags/custom_and_groups.py:19"
+              },
+              {
+                "id": "first",
+                "operator": "@task",
+                "source": "dags/custom_and_groups.py:9"
+              },
+              {
+                "id": "second",
+                "operator": "@task",
+                "source": "dags/custom_and_groups.py:13"
+              },
+              {
+                "id": "start",
+                "operator": "VendorOperator",
+                "source": "dags/custom_and_groups.py:6"
+              }
+            ],
+            "taskGroups": [
+              "transform"
+            ],
+            "dependencies": [
+              {
+                "from": "first",
+                "to": "finish",
+                "source": "dags/custom_and_groups.py:20"
+              },
+              {
+                "from": "first",
+                "to": "second",
+                "source": "dags/custom_and_groups.py:17"
+              },
+              {
+                "from": "second",
+                "to": "finish",
+                "source": "dags/custom_and_groups.py:20"
+              },
+              {
+                "from": "start",
+                "to": "first",
+                "source": "dags/custom_and_groups.py:20"
+              },
+              {
+                "from": "start",
+                "to": "second",
+                "source": "dags/custom_and_groups.py:20"
+              }
+            ],
+            "producedAssets": [],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "mapped_orders",
+            "source": "dags/custom_and_groups.py:37",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "mapped",
+                "operator": "VendorOperator",
+                "source": "dags/custom_and_groups.py:42"
+              },
+              {
+                "id": "produce",
+                "operator": "@task",
+                "source": "dags/custom_and_groups.py:38"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [
+              {
+                "from": "produce",
+                "to": "mapped",
+                "source": "dags/custom_and_groups.py:42"
+              }
+            ],
+            "producedAssets": [],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
             "id": "modeled_orders",
             "source": "src/dags/asset_pipeline.py:10",
             "schedule": null,
@@ -299,6 +419,24 @@
                 "confidence": "medium"
               }
             ],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "standalone_orders",
+            "source": "dags/custom_and_groups.py:45",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "only",
+                "operator": "VendorOperator",
+                "source": "dags/custom_and_groups.py:47"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [],
+            "producedAssets": [],
             "consumedAssets": [],
             "basis": "heuristic",
             "confidence": "medium"
