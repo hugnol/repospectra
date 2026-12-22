@@ -411,6 +411,7 @@ repospectra --help
     "node": true,
     "java": true,
     "python": true,
+    "airflow": true,
     "go": true,
     "rust": true,
     "routes": true,
@@ -583,6 +584,26 @@ that override repo-derived identity; see "System identity" and "Collection scope
       Helm deploy facts/env/config names, and show correct mounted route paths
       with no secret/value leaks.
 
+### Phase 9 — Airflow DAG and asset support
+
+- [x] Additive `components[].airflow` schema with deterministic builder merge,
+      source-path validation, and JSON/Markdown rendering; schema version stays 1.
+- [x] Static classic/TaskFlow DAG, schedule, task/group, dependency, asset,
+      plugin, and connection extraction under Python ownership/exclusions/limits.
+- [x] `detectors.airflow` default true, requiring `python` and included by
+      `--stack python`; no separate Airflow stack or changes to shared flags.
+- [x] `apache-airflow`/provider framework fingerprints and relevant `dags/` /
+      `src/dags/` entrypoints; assets stay out of workspace graph edges.
+- [x] Fixture, focused tests, duplicate-component merge tests, detector/stack
+      tests, determinism, secret-safe URI tests, and Airflow JSON/Markdown goldens.
+- [x] Documentation, ADR `0005-airflow-support.md`, verification, and handoff.
+- [x] Acceptance: existing and new suites, lint, typecheck, build, and packed
+      smoke pass; no network, scanned-code execution, commit, or upstream clone.
+
+Upstream `apache/airflow` monorepo hardening is intentionally a separate later
+phase. This phase targets typical Airflow DAG/application repositories and skips
+runtime/dynamic constructs it cannot establish from same-file static evidence.
+
 ---
 
 ## 13. Subagent workflow and handoff protocol
@@ -749,6 +770,7 @@ node ~/Projects/repospectra/dist/cli.js scan .
 | 6 Smoke hardening | complete (2026-12-18) | smoke | `docs/handoffs/phase-6.md` |
 | 7 Hardening corpus | complete (2026-12-20) | hardening | `docs/handoffs/phase-7.md` |
 | 8 Release & integrations | complete (2026-12-20) | release | `docs/handoffs/phase-8.md` |
+| 9 Airflow support | complete (2026-12-22) | airflow | `docs/handoffs/phase-9.md` |
 
 ---
 

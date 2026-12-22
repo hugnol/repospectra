@@ -79,6 +79,7 @@ Compatibility rules:
 | `routes`       | `Route[]`                         | Heuristic route findings, deduped by path/method/source/framework and sorted by path, method, source, framework.                                                                                                                              |
 | `database`     | object or `null`                  | `{ engine, orm, migrations, tables }` or `null` when no database facts are found.                                                                                                                                                             |
 | `docs`         | `{ readme, files }`               | `readme`: nearest README path (candidate order `README.md`, `readme.md`, `README`, `README.mdx`) or `null`; `files`: additive `string[]` of owned docs files, unique sorted, capped at 100 per component.                                     |
+| `airflow`      | `AirflowInfo`, optional           | Additive Airflow DAG/plugin/connection facts. Omitted when no Airflow facts are found.                                                                                                                                                        |
 
 #### `Dependency`
 
@@ -125,6 +126,51 @@ string | null, tables: Table[] }`. `migrations` reports detected tooling such
 as `drizzle`, `prisma`, `sql`, `flyway`, `alembic`, `golang-migrate`, `goose`,
 or `diesel`/`sqlx` where applicable.
 
+#### `AirflowInfo`
+
+`components[].airflow` is an optional strict object with `dags`, `plugins`, and
+`connections` arrays. It is omitted when all three would be empty. Every DAG,
+asset, plugin, and connection is statically derived with `basis: "heuristic"`
+and `confidence: "medium"`. Sources are repository-relative POSIX `path:line`
+references. Airflow relationships never become `graph.edges`.
+
+Each DAG has:
+
+| Field            | Type                     | Semantics                                                                                  |
+| ---------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| `id`             | non-empty string         | Static classic/TaskFlow DAG ID, or the decorated function/asset name when implicit.        |
+| `source`         | string                   | Constructor/decorator `path:line`.                                                         |
+| `schedule`       | string or `null`         | Static `schedule`/`schedule_interval` string; asset-based or dynamic schedules are `null`. |
+| `tasks`          | `AirflowTask[]`          | `{ id, operator, source }`; TaskFlow operators are `@task` or `@asset`.                    |
+| `taskGroups`     | string[]                 | Static task-group IDs, unique and sorted.                                                  |
+| `dependencies`   | `AirflowDependency[]`    | `{ from, to, source }` task-ID pairs from static `>>`/`<<` expressions.                    |
+| `producedAssets` | `AirflowProducedAsset[]` | Static outlets and implicit `@asset` outputs.                                              |
+| `consumedAssets` | `AirflowConsumedAsset[]` | Static inlets and asset-based schedules.                                                   |
+| `basis`          | `"heuristic"`            | Static source analysis provenance.                                                         |
+| `confidence`     | `"medium"`               | Confidence for statically known facts.                                                     |
+
+Produced assets contain nullable `name`, `uri`, and `group`, a sorted unique
+`tasks` array of producer task IDs, `source`, `basis`, and `confidence`. Equal
+asset name/URI/group tuples within a DAG merge and union their producer IDs.
+Consumed assets contain the same nullable identity fields plus `via:
+"schedule" | "inlet"`, `source`, `basis`, and `confidence`; they do not have a
+`tasks` field. `Dataset`/`Asset` and simple `DatasetAlias`/`AssetAlias` facts use
+the same shape. Asset URIs have userinfo, query strings, and fragments removed,
+then pass through the existing redactor. Dynamic values are omitted rather than
+represented by fake URIs.
+
+Plugins are `{ name, source, basis, confidence }` for `AirflowPlugin` subclasses.
+Connections are `{ id, source, basis, confidence }` from `AIRFLOW_CONN_*` names
+(the suffix is lowercased) and static `get_connection` arguments. Connection
+values are never emitted.
+
+Duplicate component contributions union Airflow objects before normalization.
+DAGs merge by ID; tasks by ID; dependencies by from/to; produced assets by
+name/URI/group; consumed assets by name/URI/group/via; plugins by name; and
+connections by ID. Anonymous assets also use source to avoid merging unrelated
+anonymous definitions. All arrays and nested producer/group/task-ID lists are
+sorted and deduped deterministically.
+
 ### `graph.edges[]`
 
 `{ from, to, type }`: `from`/`to` are component ids that must exist; `type` is
@@ -136,7 +182,8 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
 - `Basis` is one of `declared`, `resolved`, `heuristic`, `config`.
 - `Confidence` is one of `high`, `medium`, `low`. Heuristic items carry
   confidence where the schema requires it: `Route.confidence` is always
-  required, `EnvVar.confidence` is required when `basis` is `heuristic`, and
+  required, `EnvVar.confidence` is required when `basis` is `heuristic`, Airflow
+  DAG/asset/plugin/connection facts always use `medium`, and
   `Table`/`Framework`/`RuntimeInfo` currently have no confidence field.
 - Precedence rules:
   - System `id`, `name`, and `description` follow the config/git/package/README
@@ -165,7 +212,8 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
   in the manifest.
 - The builder rejects absolute path-like fields; `validateManifest` rejects
   absolute `repository.root`, component `id`/`path`/`entrypoints`, docs
-  `readme`/`files`, env `source`, route `source`, and table `source`. Free-form
+  `readme`/`files`, env `source`, route `source`, table `source`, and every
+  Airflow DAG/task/dependency/asset/plugin/connection `source`. Free-form
   values (such as scripts) are not path-checked by the validator but their
   absolute-looking/home/email/secret content is redacted or avoided by
   detectors.
@@ -183,6 +231,9 @@ edges, dedupes identical from/to/type triples, and sorts by from, to, type.
 - Routes by `path`, `method`, `source`, `framework` (dedupe by that key).
 - Tables by `name`, `basis` priority, `source` (dedupe by name).
 - Config keys/profiles unique sorted; docs files unique sorted.
+- Airflow DAGs by `id`; tasks by `id`; dependencies by `from`/`to`; assets by
+  name/URI/group (and `via` for consumed); producer tasks and task groups unique
+  sorted; plugins by `name`; connections by `id`.
 - System languages by name; runtimes by name/version/basis; package managers and
   build systems unique sorted; frameworks by name; databases by engine/orm.
 

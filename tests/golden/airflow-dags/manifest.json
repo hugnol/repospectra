@@ -1,0 +1,442 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "repospectra",
+    "version": "0.1.0"
+  },
+  "repository": {
+    "name": "airflow-dags",
+    "root": ".",
+    "vcs": null
+  },
+  "system": {
+    "id": "orders-airflow",
+    "name": "orders-airflow",
+    "description": null,
+    "languages": [
+      {
+        "name": "python",
+        "files": 6
+      }
+    ],
+    "runtimes": [
+      {
+        "name": "python",
+        "version": ">=3.11",
+        "basis": "declared"
+      }
+    ],
+    "packageManagers": [
+      "pip"
+    ],
+    "buildSystems": [],
+    "frameworks": [
+      {
+        "name": "apache-airflow",
+        "version": ">=2.9",
+        "basis": "declared"
+      },
+      {
+        "name": "apache-airflow-providers-amazon",
+        "version": ">=8.0",
+        "basis": "declared"
+      }
+    ],
+    "databases": []
+  },
+  "components": [
+    {
+      "id": ".",
+      "name": "orders-airflow",
+      "path": ".",
+      "kind": "application",
+      "ecosystem": "python",
+      "language": "python",
+      "runtime": {
+        "name": "python",
+        "version": ">=3.11",
+        "basis": "declared"
+      },
+      "entrypoints": [
+        "dags/classic_pipeline.py",
+        "dags/taskflow_pipeline.py",
+        "src/dags/asset_pipeline.py"
+      ],
+      "scripts": {},
+      "dependencies": {
+        "runtime": [
+          {
+            "name": "apache-airflow",
+            "specifier": ">=2.9",
+            "basis": "declared"
+          },
+          {
+            "name": "apache-airflow-providers-amazon",
+            "specifier": ">=8.0",
+            "basis": "declared"
+          }
+        ],
+        "dev": [],
+        "internal": []
+      },
+      "frameworks": [
+        {
+          "name": "apache-airflow",
+          "version": ">=2.9",
+          "basis": "declared"
+        },
+        {
+          "name": "apache-airflow-providers-amazon",
+          "version": ">=8.0",
+          "basis": "declared"
+        }
+      ],
+      "env": [
+        {
+          "name": "AIRFLOW_CONN_ARCHIVE",
+          "source": "plugins/repo_plugin.py:12",
+          "sensitive": false,
+          "basis": "heuristic",
+          "confidence": "medium"
+        },
+        {
+          "name": "AIRFLOW_CONN_WAREHOUSE",
+          "source": "plugins/repo_plugin.py:13",
+          "sensitive": false,
+          "basis": "heuristic",
+          "confidence": "medium"
+        }
+      ],
+      "config": {
+        "keys": [],
+        "profiles": [],
+        "basePath": null
+      },
+      "routes": [],
+      "database": null,
+      "docs": {
+        "readme": null,
+        "files": []
+      },
+      "airflow": {
+        "dags": [
+          {
+            "id": "classic_orders",
+            "source": "dags/classic_pipeline.py:25",
+            "schedule": "@daily",
+            "tasks": [
+              {
+                "id": "computed_outlets",
+                "operator": "PythonOperator",
+                "source": "dags/classic_pipeline.py:52"
+              },
+              {
+                "id": "dynamic_outlets",
+                "operator": "PythonOperator",
+                "source": "dags/classic_pipeline.py:44"
+              },
+              {
+                "id": "external_outlets",
+                "operator": "PythonOperator",
+                "source": "dags/classic_pipeline.py:57"
+              },
+              {
+                "id": "extract",
+                "operator": "PythonOperator",
+                "source": "dags/classic_pipeline.py:29"
+              },
+              {
+                "id": "load_orders",
+                "operator": "PythonOperator",
+                "source": "dags/classic_pipeline.py:39"
+              },
+              {
+                "id": "wait_for_orders",
+                "operator": "S3KeySensor",
+                "source": "dags/classic_pipeline.py:34"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [
+              {
+                "from": "external_outlets",
+                "to": "computed_outlets",
+                "source": "dags/classic_pipeline.py:66"
+              },
+              {
+                "from": "extract",
+                "to": "wait_for_orders",
+                "source": "dags/classic_pipeline.py:63"
+              },
+              {
+                "from": "load_orders",
+                "to": "computed_outlets",
+                "source": "dags/classic_pipeline.py:65"
+              },
+              {
+                "from": "wait_for_orders",
+                "to": "dynamic_outlets",
+                "source": "dags/classic_pipeline.py:64"
+              },
+              {
+                "from": "wait_for_orders",
+                "to": "load_orders",
+                "source": "dags/classic_pipeline.py:64"
+              }
+            ],
+            "producedAssets": [
+              {
+                "name": "orders",
+                "uri": "s3://warehouse/[REDACTED]/orders.csv",
+                "group": "sales",
+                "tasks": [
+                  "extract",
+                  "load_orders"
+                ],
+                "source": "dags/classic_pipeline.py:9",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "consumedAssets": [
+              {
+                "name": null,
+                "uri": "s3://incoming/orders.csv",
+                "group": null,
+                "via": "inlet",
+                "source": "dags/classic_pipeline.py:8",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "dynamic_schedule",
+            "source": "dags/classic_pipeline.py:69",
+            "schedule": null,
+            "tasks": [],
+            "taskGroups": [],
+            "dependencies": [],
+            "producedAssets": [],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "modeled_orders",
+            "source": "src/dags/asset_pipeline.py:10",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "modeled_orders",
+                "operator": "@asset",
+                "source": "src/dags/asset_pipeline.py:10"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [],
+            "producedAssets": [
+              {
+                "name": "modeled_orders",
+                "uri": "s3://warehouse/modeled",
+                "group": "sales",
+                "tasks": [
+                  "modeled_orders"
+                ],
+                "source": "src/dags/asset_pipeline.py:10",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "consumedAssets": [
+              {
+                "name": null,
+                "uri": "s3://landing/model-input",
+                "group": null,
+                "via": "schedule",
+                "source": "src/dags/asset_pipeline.py:14",
+                "basis": "heuristic",
+                "confidence": "medium"
+              },
+              {
+                "name": "seed_orders",
+                "uri": null,
+                "group": null,
+                "via": "schedule",
+                "source": "src/dags/asset_pipeline.py:5",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "seed_orders",
+            "source": "src/dags/asset_pipeline.py:5",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "seed_orders",
+                "operator": "@asset",
+                "source": "src/dags/asset_pipeline.py:5"
+              }
+            ],
+            "taskGroups": [],
+            "dependencies": [],
+            "producedAssets": [
+              {
+                "name": "seed_orders",
+                "uri": null,
+                "group": null,
+                "tasks": [
+                  "seed_orders"
+                ],
+                "source": "src/dags/asset_pipeline.py:5",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "consumedAssets": [],
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "taskflow_orders",
+            "source": "dags/taskflow_pipeline.py:23",
+            "schedule": null,
+            "tasks": [
+              {
+                "id": "clean",
+                "operator": "@task",
+                "source": "dags/taskflow_pipeline.py:12"
+              },
+              {
+                "id": "enrich",
+                "operator": "@task",
+                "source": "dags/taskflow_pipeline.py:16"
+              },
+              {
+                "id": "ingest",
+                "operator": "@task",
+                "source": "dags/taskflow_pipeline.py:30"
+              },
+              {
+                "id": "publish",
+                "operator": "@task",
+                "source": "dags/taskflow_pipeline.py:34"
+              }
+            ],
+            "taskGroups": [
+              "prepare_group"
+            ],
+            "dependencies": [
+              {
+                "from": "clean",
+                "to": "enrich",
+                "source": "dags/taskflow_pipeline.py:20"
+              },
+              {
+                "from": "ingest",
+                "to": "publish",
+                "source": "dags/taskflow_pipeline.py:45"
+              }
+            ],
+            "producedAssets": [
+              {
+                "name": null,
+                "uri": "s3://warehouse/published.csv",
+                "group": null,
+                "tasks": [
+                  "publish"
+                ],
+                "source": "dags/taskflow_pipeline.py:37",
+                "basis": "heuristic",
+                "confidence": "medium"
+              },
+              {
+                "name": "curated_orders",
+                "uri": "s3://warehouse/curated",
+                "group": "sales",
+                "tasks": [
+                  "enrich",
+                  "publish"
+                ],
+                "source": "dags/taskflow_pipeline.py:5",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "consumedAssets": [
+              {
+                "name": null,
+                "uri": "s3://landing/upstream.csv",
+                "group": null,
+                "via": "inlet",
+                "source": "dags/taskflow_pipeline.py:30",
+                "basis": "heuristic",
+                "confidence": "medium"
+              },
+              {
+                "name": "curated_orders",
+                "uri": "s3://warehouse/curated",
+                "group": "sales",
+                "via": "schedule",
+                "source": "dags/taskflow_pipeline.py:5",
+                "basis": "heuristic",
+                "confidence": "medium"
+              },
+              {
+                "name": "daily-orders",
+                "uri": null,
+                "group": null,
+                "via": "schedule",
+                "source": "dags/taskflow_pipeline.py:6",
+                "basis": "heuristic",
+                "confidence": "medium"
+              },
+              {
+                "name": "legacy-orders",
+                "uri": null,
+                "group": null,
+                "via": "schedule",
+                "source": "dags/taskflow_pipeline.py:7",
+                "basis": "heuristic",
+                "confidence": "medium"
+              }
+            ],
+            "basis": "heuristic",
+            "confidence": "medium"
+          }
+        ],
+        "plugins": [
+          {
+            "name": "RepoPlugin",
+            "source": "plugins/repo_plugin.py:7",
+            "basis": "heuristic",
+            "confidence": "medium"
+          }
+        ],
+        "connections": [
+          {
+            "id": "archive",
+            "source": "plugins/repo_plugin.py:12",
+            "basis": "heuristic",
+            "confidence": "medium"
+          },
+          {
+            "id": "warehouse",
+            "source": "plugins/repo_plugin.py:11",
+            "basis": "heuristic",
+            "confidence": "medium"
+          }
+        ]
+      }
+    }
+  ],
+  "graph": {
+    "edges": []
+  }
+}

@@ -21,6 +21,7 @@ export type DetectorFlags = Record<
 	| "node"
 	| "java"
 	| "python"
+	| "airflow"
 	| "go"
 	| "rust"
 	| "routes"

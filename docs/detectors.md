@@ -13,7 +13,7 @@ contract and ownership rules.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Node**          | `package.json`; pnpm/npm/yarn workspace patterns, pnpm catalogs; turbo/nx/lerna; `packageManager` or lockfile inference                                                                          | Declared runtime/dev/optional/peer + dev, pnpm catalog resolution; internal workspace moves + edges; resolved versions from pnpm lockfile importers (v6/v9, including multi-document YAML) | Hono/Express method calls (medium; template interpolation normalized to `:param` low); Express cross-file `app.use(prefix, router)` mount composition; Next App/Pages Router and API routes; TanStack Router file routes (dependency-gated) | Declared names from `.env.schema`/`.env.example`; heuristic `process.env`, `import.meta.env`, `Bun.env`, `Deno.env` references (medium); config keys/profiles/basePath empty                                                                                                                 | Drizzle/Prisma/TypeORM/Sequelize/Knex/Kysely/Mongoose/MikroORM inference; driver-based engine; Drizzle helpers, Prisma models/`@@map`, SQL migration `CREATE TABLE`; migrations `drizzle`/`prisma`/`sql` |
 | **Java / Kotlin** | Maven `pom.xml` (parent/properties/modules/profiles/dependencyManagement/local BOMs) and Gradle `settings.gradle[.kts]`/`build.gradle[.kts]` + `libs.versions.toml`                              | Maven coordinates/scopes/managed/imported BOMs; Gradle configurations/catalogs/platforms/project deps; internal module moves + edges                                                       | Spring `@RestController`/`@Controller` class+method mappings, mapping arrays, same-file constants (low), dynamic `:dynamic` (low), static literals high; `src/main` only                                                                    | Spring keys/profiles from `application*`/`bootstrap*` properties/YAML (keys only); profiles from filenames; `server.servlet.context-path` → redacted `basePath`; `@Value`/`@ConfigurationProperties`/`System.getenv` and uppercase `${ENV_NAME}` config placeholders env heuristics (medium) | JPA `@Entity`/`@Table` tables; Flyway SQL under `src/main/resources/db/migration`; engine from JDBC driver dependency only; ORM `jpa`; migrations `flyway`                                               |
-| **Python**        | PEP 621 `pyproject.toml`, Poetry `[tool.poetry]`, uv workspace/sources, `requirements*.txt`, `[project.scripts]`/Poetry scripts, `.python-version`                                               | Declared runtime/dev/optional groups, local path/uv workspace internal edges, requirements owned by deepest component                                                                      | FastAPI/Flask decorators with static `APIRouter(prefix=...)`/`Blueprint(url_prefix=...)` composition and FastAPI cross-module `include_router(..., prefix=...)` composition; static literals medium, dynamic/constant low                   | `.env.schema`/`.env.example` declared names; `os.getenv`/`os.environ.get`/`os.environ[...]` heuristics (medium); config empty                                                                                                                                                                | SQLAlchemy `__tablename__`, Alembic/migration SQL `CREATE TABLE`; ORM sqlalchemy/sqlmodel/peewee/tortoise/django; driver-based engine; migrations `alembic`/`sql`                                        |
+| **Python**        | PEP 621 `pyproject.toml`, Poetry `[tool.poetry]`, uv workspace/sources, `requirements*.txt`, `[project.scripts]`/Poetry scripts, `.python-version`; optional Airflow sub-detector                | Declared runtime/dev/optional groups, local path/uv workspace internal edges, requirements owned by deepest component; `apache-airflow` and provider framework fingerprints                | FastAPI/Flask decorators and router composition; classic/TaskFlow Airflow DAGs, tasks/groups, and static `>>`/`<<` dependencies                                                                                                             | `.env.schema`/`.env.example` declared names; `os.getenv`/`os.environ.get`/`os.environ[...]` heuristics; Airflow `AIRFLOW_CONN_*`/static `get_connection` IDs only                                                                                                                            | SQLAlchemy/Alembic facts; Airflow static outlets/inlets, asset schedules, `@asset` outputs, and `AirflowPlugin` subclasses                                                                               |
 | **Go**            | `go.mod` (`module`, `go`, `toolchain`, `require` direct/indirect, local/module `replace`), `go.work` (`go`, `use`, `replace`); module/workspace edges                                            | Requires + replaces; local path replacements and same-workspace module requires become internal deps/edges; `go.work` replaces override `go.mod`                                           | gin/echo/chi/fiber router calls with static `.Group("/prefix")`, gorilla `.HandleFunc(...).Methods(...)`, net/http method patterns (`ALL` when method-less)                                                                                 | `.env.schema`/`.env.example` declared names; `os.Getenv`/`os.LookupEnv` heuristics (medium); config empty                                                                                                                                                                                    | SQL migration `CREATE TABLE`; GORM/Ent/Bun ORM; driver/module engine inference; migration markers `golang-migrate`/`goose`/`sql`                                                                         |
 | **Rust**          | `Cargo.toml` package, `[workspace] members` (glob expansion), `[workspace.package]` inheritance, `[workspace.dependencies]`, `workspace = true`, path deps, bin targets; `rust-toolchain[.toml]` | Declared runtime/dev/build deps (`[build-dependencies]` classified dev); path/workspace internal deps + edges; crate name honors `package` override                                        | axum `.route("/path", get(...))`, actix-web/Rocket attribute macros and actix `#[route(..., method = ...)]`, gated by framework import signals                                                                                              | `.env.schema`/`.env.example` declared names; `std::env::var`/`env::var_os`/`env!`/`option_env!` heuristics (medium); config empty                                                                                                                                                            | SQL migrations + Diesel `table!` schema tables; Diesel/SeaORM/sqlx ORM; driver/feature-based engine; migrations `diesel`/`sqlx`/`sql`                                                                    |
 | **Helm charts**   | Universal enrichment (any ecosystem) detected by `Chart.yaml` files; chart owned by deepest component directory                                                                                  | N/A (chart dependencies are not resolved)                                                                                                                                                  | N/A                                                                                                                                                                                                                                         | `values.yaml` flattened config keys (values discarded); `env:` block `- name:` entries in chart `templates/**/*.yaml` become declared env names (sensitive flag via token rules)                                                                                                             | N/A                                                                                                                                                                                                      |
@@ -108,7 +108,8 @@ base path):
   tokens (`xox...`) → JWT shapes → home paths (`/home/<user>`, `/Users/<user>`,
   `C:\Users\<user>`) → emails.
 - Replacement tokens are fixed: `[REDACTED]` for secrets/tokens/credentials,
-  `<email>` for email addresses, `~` for home directory prefixes.
+  `<email>` for email addresses, `~` for home directory prefixes. Airflow asset
+  URIs first lose userinfo, query strings, and fragments, then use this redactor.
 - Sensitive assignment detection tokenizes names on non-alphanumerics and
   matches `SECRET(S)`, `TOKEN`, `PASSWORD`, `PASSWD`, `PWD`, `KEY`, `APIKEY`,
   `CREDENTIAL(S)`, `PRIVATE`, `AUTH`, `AUTHORIZATION`, `DSN`; `DATABASE_URL` and
@@ -316,6 +317,53 @@ and always parsed for names only.
   `CREATE TABLE`; ORM sqlalchemy/sqlmodel/peewee/tortoise/django; engine from
   driver packages and priority; migrations `alembic`/`sql`. SQLAlchemy
   declarative `Table(...)` outside `__tablename__` is not detected.
+
+### Airflow (`airflow`, inside `python`)
+
+- Gating and ownership: `detectors.airflow` defaults to `true` but extraction
+  runs only when the Python detector is also enabled. `--stack python` enables
+  both; other stack selections disable Airflow, and `--stack airflow` is invalid.
+  Existing `routes`/`database`/`config` flags keep their independent behavior.
+  Airflow uses the same deepest-component ownership, product-source exclusions,
+  deny-list reads, binary handling, and file-size limits as other Python source
+  extractors. Tests, docs/examples, noise, and build directories are skipped.
+- Frameworks: declared `apache-airflow` and `apache-airflow-providers-*`
+  dependencies become framework fingerprints only while the Airflow flag is
+  enabled. Dependencies themselves remain visible when it is disabled.
+- DAGs and entrypoints: classic `DAG(...)`, aliased constructors, `with` blocks,
+  and `dag=` task ownership are supported alongside TaskFlow `@dag`, `@task`,
+  `@task_group`, and `@asset`. DAG IDs come from static arguments or decorated
+  function names; operator task IDs come from `task_id`, and TaskFlow IDs from
+  `task_id` or function names. `*Operator`/`*Sensor` constructors include
+  provider/import aliases. TaskFlow operators are `@task`/`@asset`. Standalone
+  `@asset` functions are represented as asset-backed DAGs. Relevant files under
+  `dags/` or `src/dags/` become entrypoints only when a DAG was statically found.
+- Schedules and dependencies: static `schedule`/`schedule_interval` strings are
+  emitted; dynamic and asset-based schedules have `schedule: null`. Static `>>`
+  and `<<` expressions resolve identifiers, TaskFlow calls, task-group members,
+  and lists. Same-file task-group calls include their statically defined tasks.
+- Assets: operator/TaskFlow `outlets=[...]` produce assets, `inlets=[...]`
+  consume them with `via: "inlet"`, and asset-based `schedule=[...]` consumes
+  them with `via: "schedule"`. Implicit `@asset` outputs use the function name
+  with null URI/group unless static decorator arguments provide them. `Asset`,
+  Airflow 2.x `Dataset`, `AssetAlias`, and `DatasetAlias` constructors, same-file
+  constants, and import aliases are supported. Repeated produced assets merge
+  their sorted producer task IDs. Assets stay under `components[].airflow` and
+  never create workspace graph edges.
+- Plugins and connections: `AirflowPlugin` subclasses produce plugin names.
+  `AIRFLOW_CONN_*` names produce lowercase connection IDs, and static
+  `get_connection("...")` calls preserve their literal ID. Only IDs/names are
+  emitted; connection values are never collected.
+- Safety and dynamic skips: URI userinfo, query strings, and fragments are
+  stripped before the shared redactor runs. F-strings, Jinja URIs, computed or
+  dynamically concatenated values, computed inlet/outlet collections, dynamic
+  DAG/task IDs, unresolved cross-file asset instances/aliases, and runtime DAG
+  factories are skipped. Dynamic schedules alone still yield a DAG with a null
+  schedule. No Python module is imported or executed.
+- Scope: this pass targets typical Airflow DAG/application repositories and
+  common static layouts, not every dynamic Airflow metaprogramming pattern.
+  Hardening against the upstream `apache/airflow` monorepo, broader cross-file
+  resolution, custom executor semantics, and generated tasks/deps is deferred.
 
 ### Go
 

@@ -8,7 +8,18 @@ and this project adheres to
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Static Airflow support inside the Python detector for classic and TaskFlow
+  DAGs, schedules, tasks/task groups, task dependencies, produced/consumed
+  assets, plugins, and connection IDs. The additive optional `components[].airflow`
+  field keeps `schemaVersion` at 1; JSON and Markdown render the new facts.
+- `detectors.airflow` (default `true`) gates Airflow extraction together with
+  `detectors.python`. Python stack presets include Airflow without introducing
+  a separate stack name.
+- Airflow fixture, focused tests, and JSON/Markdown goldens covering aliases,
+  multi-producer assets, dynamic skips, deterministic merging, and asset URI
+  userinfo/query/fragment removal followed by secret redaction.
 
 ## [0.1.0] - 2026-12-20
 

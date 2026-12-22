@@ -30,6 +30,7 @@
 | `java-maven-multimodule` | Maven parent/BOM/properties/dependencyManagement/modules, Spring routes, config keys/profiles, JPA entities, Flyway, denied sentinels.                                                                                                             |
 | `java-gradle-spring`     | Gradle Kotlin DSL, `libs.versions.toml`, Spring app/library modules, heuristics, denied sentinels.                                                                                                                                                 |
 | `python-uv`              | uv workspace, PEP 621/Poetry/requirements, FastAPI routes, SQLAlchemy/Alembic, env keys/heuristics, denied sentinels.                                                                                                                              |
+| `airflow-dags`           | Classic/TaskFlow/asset DAGs, schedules, provider aliases, task groups/dependencies, produced/consumed assets and multiple producers, plugins/connections, dynamic skips, URI redaction; JSON/Markdown goldens in `tests/golden/airflow-dags/`.     |
 | `go-mod`                 | `go.mod`/`go.work`, replaces/workspace edges, gin/echo/chi/fiber/gorilla/net/http routes, GORM, SQL migrations, env, denied sentinels.                                                                                                             |
 | `rust-workspace`         | Cargo workspace, inheritance, axum/actix/Rocket routes, sqlx/Diesel, toolchain, migrations, env, denied sentinels.                                                                                                                                 |
 
@@ -76,7 +77,8 @@ package managers, or build tools.
   dangling edge drop, absolute path rejection).
 - **Detectors:** `tests/node.test.ts`, `tests/node-fidelity.test.ts`,
   `tests/java.test.ts`, `tests/java-fidelity.test.ts`, `tests/python.test.ts`,
-  `tests/go.test.ts`, `tests/rust.test.ts`, and `tests/helm.test.ts` cover
+  `tests/airflow.test.ts`, `tests/go.test.ts`, `tests/rust.test.ts`, and
+  `tests/helm.test.ts` cover
   fixtures, malformed essential vs optional manifests, provenance/confidence,
   `--strict`, detector flag gating, no-leak checks, determinism, Express mount
   and FastAPI `include_router` prefix composition, Spring config placeholder
@@ -85,7 +87,11 @@ package managers, or build tools.
   entrypoints, test/example noise filtering for Node routes/env/database,
   Node detector-flag gating, Next `src/app` and `src/pages` routes, Python
   docs/test requirements filtering, and Rust `diesel-async` engine/example
-  migration extraction. The Phase 6 smoke projects (Spring Boot + Helm,
+  migration extraction. Airflow tests additionally cover static schedules and
+  dynamic nulls, classic/TaskFlow/asset dependencies, multi-producer merging,
+  alias/plugin/connection extraction, secret-safe URIs, both detector gates,
+  Python stack selection, strict-mode retention, and absolute source rejection.
+  The Phase 6 smoke projects (Spring Boot + Helm,
   Node/Express, Python/FastAPI, Go/Gin, Rust/Axum) were created under
   `/tmp/opencode/repospectra-smoke/` for manual smoke verification and are not
   checked into the repository.
@@ -123,10 +129,10 @@ package managers, or build tools.
 ## Golden manifest tests
 
 `tests/golden.test.ts` snapshots the full pipeline for the `node-full-monorepo`
-fixture:
+and `airflow-dags` fixtures:
 
-- Expected files: `tests/golden/node-full-monorepo/manifest.json` (canonical JSON)
-  and `tests/golden/node-full-monorepo/manifest.md` (Markdown).
+- Expected files: `tests/golden/<fixture>/manifest.json` (canonical JSON) and
+  `tests/golden/<fixture>/manifest.md` (Markdown) for both fixtures.
 - The test builds the manifest directly through config → file index → all
   registered detectors → docs enrichment → `buildManifest`, with a fake
   `GitClient` returning `null` metadata and a fixed generator
@@ -149,9 +155,9 @@ UPDATE_GOLDEN=1 node --test tests/golden.test.ts
 node --test tests/golden.test.ts
 ```
 
-Then review the diff in `tests/golden/node-full-monorepo/manifest.json` and
-`manifest.md` for correctness, no leaked values/sentinels, no absolute paths,
-and stable ordering. Never hand-edit golden bytes; let the renderer regenerate
+Then review the diffs in `tests/golden/node-full-monorepo/` and
+`tests/golden/airflow-dags/` for correctness, no leaked values/sentinels, no
+absolute paths, and stable ordering. Never hand-edit golden bytes; let the renderer regenerate
 them. If a generator/version bump changes `generator.version`, update
 `GENERATOR` in `tests/golden.test.ts` (and any other fixed generator fixtures)
 before regenerating. `tests/golden/**` is excluded from Biome so exact renderer

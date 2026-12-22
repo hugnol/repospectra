@@ -8,6 +8,12 @@ import type { DetectionSystemHints } from "../detect/registry.ts";
 import { isAbsolutePath } from "../util/paths.ts";
 import { redact } from "../util/redact.ts";
 import {
+	type AirflowConsumedAsset,
+	type AirflowDag,
+	type AirflowDependency,
+	type AirflowInfo,
+	type AirflowProducedAsset,
+	type AirflowTask,
 	type Basis,
 	type Component,
 	type Dependency,
@@ -149,6 +155,193 @@ function normalizeTables(items: readonly Table[]): Table[] {
 		.map((item) => ({ ...item }));
 }
 
+function nullableCompare(left: string | null, right: string | null): number {
+	return compareStrings(left ?? "", right ?? "");
+}
+
+function assetKey(asset: {
+	name: string | null;
+	uri: string | null;
+	group: string | null;
+}): string {
+	return `${asset.name ?? ""}\u0000${asset.uri ?? ""}\u0000${asset.group ?? ""}`;
+}
+
+function compareAsset(
+	left: { name: string | null; uri: string | null; group: string | null },
+	right: { name: string | null; uri: string | null; group: string | null },
+): number {
+	return (
+		nullableCompare(left.name, right.name) ||
+		nullableCompare(left.uri, right.uri) ||
+		nullableCompare(left.group, right.group)
+	);
+}
+
+function normalizeAirflowTasks(items: readonly AirflowTask[]): AirflowTask[] {
+	return [...items]
+		.sort(
+			(left, right) =>
+				compareStrings(left.id, right.id) ||
+				compareStrings(left.operator, right.operator) ||
+				compareStrings(left.source, right.source),
+		)
+		.filter(
+			(item, index, sorted) => index === 0 || sorted[index - 1]?.id !== item.id,
+		)
+		.map((item) => ({ ...item }));
+}
+
+function normalizeAirflowDependencies(
+	items: readonly AirflowDependency[],
+): AirflowDependency[] {
+	return [...items]
+		.sort(
+			(left, right) =>
+				compareStrings(left.from, right.from) ||
+				compareStrings(left.to, right.to) ||
+				compareStrings(left.source, right.source),
+		)
+		.filter(
+			(item, index, sorted) =>
+				index === 0 ||
+				`${sorted[index - 1]?.from}\u0000${sorted[index - 1]?.to}` !==
+					`${item.from}\u0000${item.to}`,
+		)
+		.map((item) => ({ ...item }));
+}
+
+function normalizeProducedAssets(
+	items: readonly AirflowProducedAsset[],
+): AirflowProducedAsset[] {
+	const sorted = [...items].sort(
+		(left, right) =>
+			compareAsset(left, right) || compareStrings(left.source, right.source),
+	);
+	const merged = new Map<string, AirflowProducedAsset>();
+	for (const item of sorted) {
+		const anonymous =
+			item.name === null && item.uri === null && item.group === null;
+		const key = `${assetKey(item)}${anonymous ? `\u0000${item.source}` : ""}`;
+		const existing = merged.get(key);
+		if (existing === undefined) {
+			merged.set(key, { ...item, tasks: uniqueSorted(item.tasks) });
+			continue;
+		}
+		existing.tasks = uniqueSorted([...existing.tasks, ...item.tasks]);
+	}
+	return [...merged.values()].sort(
+		(left, right) =>
+			compareAsset(left, right) || compareStrings(left.source, right.source),
+	);
+}
+
+function normalizeConsumedAssets(
+	items: readonly AirflowConsumedAsset[],
+): AirflowConsumedAsset[] {
+	const sorted = [...items].sort(
+		(left, right) =>
+			compareAsset(left, right) ||
+			compareStrings(left.via, right.via) ||
+			compareStrings(left.source, right.source),
+	);
+	const merged = new Map<string, AirflowConsumedAsset>();
+	for (const item of sorted) {
+		const anonymous =
+			item.name === null && item.uri === null && item.group === null;
+		const key = `${assetKey(item)}\u0000${item.via}${anonymous ? `\u0000${item.source}` : ""}`;
+		if (!merged.has(key)) {
+			merged.set(key, { ...item });
+		}
+	}
+	return [...merged.values()].sort(
+		(left, right) =>
+			compareAsset(left, right) ||
+			compareStrings(left.via, right.via) ||
+			compareStrings(left.source, right.source),
+	);
+}
+
+function normalizeAirflowDags(items: readonly AirflowDag[]): AirflowDag[] {
+	const sorted = [...items].sort(
+		(left, right) =>
+			compareStrings(left.id, right.id) ||
+			compareStrings(left.source, right.source),
+	);
+	const merged = new Map<string, AirflowDag>();
+	for (const item of sorted) {
+		const existing = merged.get(item.id);
+		if (existing === undefined) {
+			merged.set(item.id, {
+				...item,
+				tasks: normalizeAirflowTasks(item.tasks),
+				taskGroups: uniqueSorted(item.taskGroups),
+				dependencies: normalizeAirflowDependencies(item.dependencies),
+				producedAssets: normalizeProducedAssets(item.producedAssets),
+				consumedAssets: normalizeConsumedAssets(item.consumedAssets),
+			});
+			continue;
+		}
+		if (existing.schedule === null && item.schedule !== null) {
+			existing.schedule = item.schedule;
+		} else if (
+			existing.schedule !== null &&
+			item.schedule !== null &&
+			item.schedule < existing.schedule
+		) {
+			existing.schedule = item.schedule;
+		}
+		existing.tasks = normalizeAirflowTasks([...existing.tasks, ...item.tasks]);
+		existing.taskGroups = uniqueSorted([
+			...existing.taskGroups,
+			...item.taskGroups,
+		]);
+		existing.dependencies = normalizeAirflowDependencies([
+			...existing.dependencies,
+			...item.dependencies,
+		]);
+		existing.producedAssets = normalizeProducedAssets([
+			...existing.producedAssets,
+			...item.producedAssets,
+		]);
+		existing.consumedAssets = normalizeConsumedAssets([
+			...existing.consumedAssets,
+			...item.consumedAssets,
+		]);
+	}
+	return [...merged.values()].sort((left, right) =>
+		compareStrings(left.id, right.id),
+	);
+}
+
+function normalizeNamedAirflowFacts<T extends { source: string }>(
+	items: readonly T[],
+	nameOf: (item: T) => string,
+): T[] {
+	return [...items]
+		.sort(
+			(left, right) =>
+				compareStrings(nameOf(left), nameOf(right)) ||
+				compareStrings(left.source, right.source),
+		)
+		.filter(
+			(item, index, sorted) =>
+				index === 0 || nameOf(sorted[index - 1] as T) !== nameOf(item),
+		)
+		.map((item) => ({ ...item }));
+}
+
+function normalizeAirflow(info: AirflowInfo): AirflowInfo {
+	return {
+		dags: normalizeAirflowDags(info.dags),
+		plugins: normalizeNamedAirflowFacts(info.plugins, (item) => item.name),
+		connections: normalizeNamedAirflowFacts(
+			info.connections,
+			(item) => item.id,
+		),
+	};
+}
+
 function normalizeComponent(component: Component): Component {
 	const scripts: Record<string, string> = {};
 	for (const key of Object.keys(component.scripts).sort(compareStrings)) {
@@ -196,6 +389,9 @@ function normalizeComponent(component: Component): Component {
 			readme: component.docs.readme,
 			files: uniqueSorted(component.docs.files ?? []),
 		},
+		...(component.airflow === undefined
+			? {}
+			: { airflow: normalizeAirflow(component.airflow) }),
 	};
 }
 
@@ -332,6 +528,9 @@ function mergeDuplicateComponents(
 		primary.language ??
 		components.find((component) => component.language !== null)?.language ??
 		null;
+	const airflowContributions = components.flatMap((component) =>
+		component.airflow === undefined ? [] : [component.airflow],
+	);
 
 	return {
 		...primary,
@@ -365,6 +564,17 @@ function mergeDuplicateComponents(
 			readme,
 			files: components.flatMap((component) => component.docs.files),
 		},
+		...(airflowContributions.length === 0
+			? {}
+			: {
+					airflow: {
+						dags: airflowContributions.flatMap((info) => info.dags),
+						plugins: airflowContributions.flatMap((info) => info.plugins),
+						connections: airflowContributions.flatMap(
+							(info) => info.connections,
+						),
+					},
+				}),
 	};
 }
 
@@ -541,6 +751,38 @@ function assertNoAbsolutePaths(manifest: Manifest): void {
 		}
 		for (const envVar of component.env) {
 			assertRelative(envVar.source, `component "${component.id}" env source`);
+		}
+		if (component.airflow !== undefined) {
+			for (const dag of component.airflow.dags) {
+				assertRelative(dag.source, `component "${component.id}" DAG source`);
+				for (const task of dag.tasks) {
+					assertRelative(
+						task.source,
+						`component "${component.id}" DAG "${dag.id}" task source`,
+					);
+				}
+				for (const dependency of dag.dependencies) {
+					assertRelative(
+						dependency.source,
+						`component "${component.id}" DAG "${dag.id}" dependency source`,
+					);
+				}
+				for (const asset of [...dag.producedAssets, ...dag.consumedAssets]) {
+					assertRelative(
+						asset.source,
+						`component "${component.id}" DAG "${dag.id}" asset source`,
+					);
+				}
+			}
+			for (const fact of [
+				...component.airflow.plugins,
+				...component.airflow.connections,
+			]) {
+				assertRelative(
+					fact.source,
+					`component "${component.id}" Airflow fact source`,
+				);
+			}
 		}
 	}
 }

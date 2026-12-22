@@ -46,7 +46,7 @@ performed.
 | `src/detect/docs.ts`                                | Universal docs detector: README candidate selection, owned docs file list, root README first-paragraph description extraction/redaction/capping (`formatDescription`).                                                                                                                                                                                                       |
 | `src/detect/helm.ts`                                | Universal Helm chart enrichment: `Chart.yaml` detection, `values.yaml` flattened config keys, chart template `env:` declared names, `helm` framework/build-system hint; no template rendering or value emission.                                                                                                                                                             |
 | `src/detect/ownership.ts`                           | Deepest-component path ownership helpers used by sub-extractors.                                                                                                                                                                                                                                                                                                             |
-| `src/detect/ecosystems/{node,java,python,go,rust}/` | Per-ecosystem detectors and sub-extractors (manifests, workspaces, frameworks, routes, env, database, config, Spring).                                                                                                                                                                                                                                                       |
+| `src/detect/ecosystems/{node,java,python,go,rust}/` | Per-ecosystem detectors and sub-extractors (manifests, workspaces, frameworks, routes, env, database, config, Spring); `python/airflow/` statically parses DAGs, assets, plugins, and connections.                                                                                                                                                                           |
 | `src/render/index.ts`                               | `Renderer` contract and registry; registers JSON and Markdown.                                                                                                                                                                                                                                                                                                               |
 | `src/render/json.ts`                                | Canonical JSON renderer (stable key order, 2-space indent, trailing newline).                                                                                                                                                                                                                                                                                                |
 | `src/render/markdown.ts`                            | Concise deterministic Markdown renderer (top runtime deps only, script names only, capped docs display).                                                                                                                                                                                                                                                                     |
@@ -68,7 +68,7 @@ interface DetectorContext {
 	warn(message: string): void;
 	redact(value: string): string;
 	limits: { maxFiles: number; maxFileBytes: number };
-	detectors: DetectorFlags; // node|java|python|go|rust|routes|database|config|docs
+	detectors: DetectorFlags; // node|java|python|airflow|go|rust|routes|database|config|docs
 }
 
 interface EcosystemDetector {
@@ -103,8 +103,10 @@ interface DetectionSystemHints {
   `pyproject.toml`, root `go.mod`, root `Cargo.toml`, and similar) are fatal;
   unreadable/malformed optional nested or auxiliary files warn and are skipped.
 - Flags: each ecosystem detector runs only when its `config.detectors.<id>` flag
-  is true. `routes`, `database`, and `config` gate the corresponding
-  sub-extractors (routes, database info/tables, env names and Spring config);
+  is true. Airflow extraction runs inside Python only when both `python` and
+  `airflow` are true; Python stack selection controls both. `routes`, `database`,
+  and `config` gate the corresponding sub-extractors (routes, database
+  info/tables, env names and Spring config);
   `config` also gates post-detector Helm chart enrichment. `docs` gates the
   post-detector docs enrichment.
 - Ownership: every file belongs to the deepest component directory containing
@@ -136,7 +138,8 @@ chooses manifest array order and dedupe rules:
   chosen deterministically by product source-file count for the component's
   deepest-owned files, then language/kind strength and detector order; its
   ecosystem/language/name/runtime win, while entrypoints, scripts, dependencies,
-  frameworks, env, config, routes, database facts, and docs are unioned. A
+  frameworks, env, config, routes, database facts, docs, and Airflow facts are
+  unioned. A
   fallback root component (`id: "."`, `kind: "unknown"`, `ecosystem: "unknown"`)
   is synthesized when no detector emitted one. Components sort by `id`.
 - Per component: entrypoints are unique/sorted; script keys sort
@@ -147,7 +150,10 @@ chooses manifest array order and dedupe rules:
   `heuristic`) then source/confidence and sorts by name; routes dedupe by
   path/method/source/framework and sort by path, method, source, framework;
   tables dedupe by name with basis priority then source; config keys/profiles
-  are unique/sorted; docs files are unique/sorted.
+  are unique/sorted; docs files are unique/sorted. Airflow DAGs merge by ID;
+  tasks by ID, dependencies by from/to, assets by name/URI/group (plus `via` for
+  consumed assets), plugins by name, and connections by ID. Producer task IDs
+  union, and every Airflow array has deterministic sort/dedupe rules.
 - Graph: edges pointing at missing component ids are dropped; remaining edges
   dedupe by from/to/type and sort by from, to, type.
 - System: `id` precedence is config `system.id` → normalized git remote → root
@@ -183,7 +189,8 @@ the validated manifest as-is.
   newline. Runtime dependencies are capped at the first 10 sorted entries with
   `and N more (see JSON)`; internal deps are listed in full; dev deps show only
   a count. Script command values are never rendered (names only). Docs paths are
-  capped at 10 with a remainder note. Routes, env, and table lists are uncapped.
+  capped at 10 with a remainder note. Routes, env, table, and Airflow DAG/asset
+  lists are uncapped.
 - Effective output resolution lives in `src/cli.ts`: without `--format`, config
   `output.files` are used in config order; with `--format`, requested formats
   keep request order, using the configured path for that format (under

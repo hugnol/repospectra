@@ -1,5 +1,8 @@
 import path from "node:path";
 import type {
+	AirflowConnection,
+	AirflowDag,
+	AirflowPlugin,
 	Component,
 	ComponentKind,
 	Dependency,
@@ -15,6 +18,7 @@ import type {
 	DetectorContext,
 	EcosystemDetector,
 } from "../../registry.ts";
+import { extractAirflowFile } from "./airflow/orchestration.ts";
 import {
 	compareStrings,
 	fileBelongsToDir,
@@ -78,6 +82,10 @@ interface ScanAggregate {
 	sqlTables: Table[];
 	hasSqlMigrations: boolean;
 	routeLimitWarned: boolean;
+	airflowDags: AirflowDag[];
+	airflowPlugins: AirflowPlugin[];
+	airflowConnections: AirflowConnection[];
+	airflowEntrypoints: string[];
 }
 
 function createAggregate(): ScanAggregate {
@@ -87,6 +95,10 @@ function createAggregate(): ScanAggregate {
 		sqlTables: [],
 		hasSqlMigrations: false,
 		routeLimitWarned: false,
+		airflowDags: [],
+		airflowPlugins: [],
+		airflowConnections: [],
+		airflowEntrypoints: [],
 	};
 }
 
@@ -202,7 +214,11 @@ export async function detectPython(
 	}
 
 	const sourceTexts = new Map<string, string>();
-	if (context.detectors.routes || context.detectors.database) {
+	if (
+		context.detectors.routes ||
+		context.detectors.database ||
+		context.detectors.airflow
+	) {
 		for (const relativePath of pythonSources) {
 			const text = await readOptionalText(context, relativePath, {
 				warnOnBinary: true,
@@ -254,6 +270,17 @@ export async function detectPython(
 			aggregate.entityTables.push(
 				...extractSqlAlchemyTables(relativePath, text),
 			);
+		}
+		if (context.detectors.airflow) {
+			const extraction = extractAirflowFile(relativePath, text, context.redact);
+			if (extraction.airflow !== null) {
+				aggregate.airflowDags.push(...extraction.airflow.dags);
+				aggregate.airflowPlugins.push(...extraction.airflow.plugins);
+				aggregate.airflowConnections.push(...extraction.airflow.connections);
+			}
+			if (extraction.dagEntrypoint) {
+				aggregate.airflowEntrypoints.push(relativePath);
+			}
 		}
 	}
 
@@ -340,8 +367,9 @@ export async function detectPython(
 		const entrypoints = uniqueSorted([
 			...facts.entrypointCandidates,
 			...(mainEntrypointsByOwner.get(dir) ?? []),
+			...aggregate.airflowEntrypoints,
 		]).filter((relativePath) => !isTestSource(relativePath));
-		const frameworks = detectFrameworks(facts);
+		const frameworks = detectFrameworks(facts, context.detectors.airflow);
 		const runtime = detectRuntime(facts);
 		const fallbackName =
 			dir === "."
@@ -382,6 +410,17 @@ export async function detectPython(
 			routes: aggregate.routes,
 			database,
 			docs: { readme: null, files: [] },
+			...(aggregate.airflowDags.length === 0 &&
+			aggregate.airflowPlugins.length === 0 &&
+			aggregate.airflowConnections.length === 0
+				? {}
+				: {
+						airflow: {
+							dags: aggregate.airflowDags,
+							plugins: aggregate.airflowPlugins,
+							connections: aggregate.airflowConnections,
+						},
+					}),
 		});
 	}
 	components.sort((left, right) => compareStrings(left.id, right.id));
