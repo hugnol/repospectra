@@ -22,6 +22,8 @@ manifest (`repospectra.json` + `repospectra.md`) for downstream indexing and Q&A
 - Fail fast on invalid config or malformed essential files.
 - Emit relative POSIX paths only.
 - Keep detectors, renderers, and schema assembly separated.
+- Use `.github/PULL_REQUEST_TEMPLATE.md` for every pull request description and
+  complete all sections accurately.
 - Before finishing: update `docs/plan.md` and write `docs/handoffs/phase-<N>.md`.
 - If a shared interface must change, document it in the handoff and stop.
 
