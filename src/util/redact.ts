@@ -76,57 +76,87 @@ export function isSensitiveName(name: string): boolean {
  * Linear scan for `-----BEGIN ... PRIVATE KEY----- ... -----END ...-----`
  * blocks. A regex with a lazy body is avoidable here, so we avoid it.
  */
+const PEM_BEGIN_MARKER = "-----BEGIN ";
+const PEM_END_PREFIX = "-----END ";
+
+function pemBlockAt(
+	text: string,
+	index: number,
+): { end: number; private: boolean } | null {
+	const begin = text.indexOf(PEM_BEGIN_MARKER, index);
+	if (begin === -1) {
+		return null;
+	}
+	const labelEnd = text.indexOf("-----", begin + PEM_BEGIN_MARKER.length);
+	if (labelEnd === -1) {
+		return { end: text.length, private: false };
+	}
+	const label = text.slice(begin + PEM_BEGIN_MARKER.length, labelEnd);
+	const endMarker = `${PEM_END_PREFIX}${label}-----`;
+	const end = text.indexOf(endMarker, labelEnd + "-----".length);
+	return {
+		end: end === -1 ? text.length : end + endMarker.length,
+		private: label.includes("PRIVATE KEY"),
+	};
+}
+
+/** True when a PEM private-key block starts at or after `index`. */
+export function containsPemPrivateKey(text: string, index = 0): boolean {
+	let cursor = Math.max(0, index);
+	while (cursor < text.length) {
+		const block = pemBlockAt(text, cursor);
+		if (block === null) {
+			return false;
+		}
+		if (block.private) {
+			return true;
+		}
+		cursor = block.end;
+	}
+	return false;
+}
+
 function redactPemBlocks(text: string): string {
-	const beginMarker = "-----BEGIN ";
-	const endPrefix = "-----END ";
 	let result = "";
 	let index = 0;
 
 	while (index < text.length) {
-		const begin = text.indexOf(beginMarker, index);
+		const begin = text.indexOf(PEM_BEGIN_MARKER, index);
 		if (begin === -1) {
 			result += text.slice(index);
 			break;
 		}
-		const labelEnd = text.indexOf("-----", begin + beginMarker.length);
-		if (labelEnd === -1) {
+		const block = pemBlockAt(text, begin);
+		if (block === null) {
 			result += text.slice(index);
 			break;
 		}
-		const label = text.slice(begin + beginMarker.length, labelEnd);
-		if (!label.includes("PRIVATE KEY")) {
-			result += text.slice(index, labelEnd + "-----".length);
-			index = labelEnd + "-----".length;
-			continue;
+		if (block.private) {
+			result += text.slice(index, begin);
+			result += REDACTED_TOKEN;
+		} else {
+			result += text.slice(index, block.end);
 		}
-		const endMarker = `${endPrefix}${label}-----`;
-		const end = text.indexOf(endMarker, labelEnd + "-----".length);
-		result += text.slice(index, begin);
-		result += REDACTED_TOKEN;
-		if (end === -1) {
-			index = text.length;
-			break;
-		}
-		index = end + endMarker.length;
+		index = block.end;
 	}
 	return result;
 }
 
-const AWS_ACCESS_KEY = /\bAKIA[0-9A-Z]{16}\b/g;
-const GITHUB_TOKEN =
+export const AWS_ACCESS_KEY = /\bAKIA[0-9A-Z]{16}\b/g;
+export const GITHUB_TOKEN =
 	/\b(?:gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})\b/g;
-const SLACK_TOKEN = /\bxox[abposr]-[A-Za-z0-9-]{10,200}\b/g;
-const JWT_TOKEN =
+export const SLACK_TOKEN = /\bxox[abposr]-[A-Za-z0-9-]{10,200}\b/g;
+export const JWT_TOKEN =
 	/\beyJ[A-Za-z0-9_-]{5,4096}\.[A-Za-z0-9_-]{5,4096}\.[A-Za-z0-9_-]{5,4096}\b/g;
-const URL_CREDENTIALS =
+export const URL_CREDENTIALS =
 	/([A-Za-z][A-Za-z0-9+.-]{0,15}:\/\/)([^/\s:@]{1,256}):([^/\s@]{1,256})@/g;
 // A colon separator must be followed by whitespace or a quote so command
 // names like `pnpm run auth:generate` are not mistaken for assignments.
-const SENSITIVE_ASSIGNMENT =
+export const SENSITIVE_ASSIGNMENT =
 	/(^|[\s,;{(])(?<key>"[^"\n]{1,64}"|[A-Za-z_][\w.-]{0,64})(\s*(?:=\s*|:\s+(?=\S)|:\s*(?=["'])))(?<value>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,;)}\]]+)/g;
-const HOME_PATH = /(?:\/home\/|\/Users\/)[^/\s"'`]+/g;
-const WINDOWS_HOME_PATH = /[A-Za-z]:\\Users\\[^\\\s"'`]+/g;
-const EMAIL_ADDRESS =
+export const HOME_PATH = /(?:\/home\/|\/Users\/)[^/\s"'`]+/g;
+export const WINDOWS_HOME_PATH = /[A-Za-z]:\\Users\\[^\\\s"'`]+/g;
+export const EMAIL_ADDRESS =
 	/\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}\b/g;
 
 export function redact(value: string): string {

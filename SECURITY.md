@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Security fixes are applied to `main` and the latest release on the `0.1.x`
+Security fixes are applied to `main` and the latest release on the `0.2.x`
 line.
 
 | Version   | Supported          |
 | --------- | ------------------ |
-| `0.1.x`   | :white_check_mark: |
-| `< 0.1.0` | :x:                |
+| `0.2.x`   | :white_check_mark: |
+| `< 0.2.0` | :x:                |
 
 ## Reporting a vulnerability
 
@@ -48,6 +48,11 @@ and a fix or mitigation has been coordinated.
   accidental leakage of known patterns but is not a guarantee against novel,
   obfuscated, or unusual formats. Review generated manifests before sharing
   them.
+- **Leak audit:** `repospectra validate <file> --audit` reuses the redactor's
+  token patterns to report suspected leaks as JSON paths and rule IDs only
+  (never values), exiting `1` on findings. It is signature-based best effort —
+  no entropy heuristics, no free-text interpretation — and does not replace
+  manual review.
 - **Protect your data:** never attach real `.env` files, credentials, secrets,
   private keys, tokens, or unscoped proprietary manifests to a report. Scan and
   share only repositories you are authorized to share, and sanitize manifests,

@@ -139,10 +139,12 @@ check command with generation and validation:
 
 ```bash
 npx --yes repospectra@0.2.0 scan . --strict
-npx --yes repospectra@0.2.0 validate repospectra.json
+npx --yes repospectra@0.2.0 validate repospectra.json --audit
 ```
 
-Then archive `repospectra.json` and `repospectra.md` using the CI provider's
+`validate --audit` fails the pipeline (exit `1`) when the manifest contains
+suspected leaks, reporting JSON paths and rule IDs only. Then archive
+`repospectra.json` and `repospectra.md` using the CI provider's
 artifact mechanism. Keep the command flags consistent between generation and
 check mode; a manifest generated without `--strict` fails a `--check --strict`
 pipeline.
@@ -154,11 +156,11 @@ repository's `repospectra.config.json` has no persisted stack selection.
 
 ## Exit codes and troubleshooting
 
-| Code | Meaning                                                                       |
-| ---- | ----------------------------------------------------------------------------- |
-| `0`  | Scan/check succeeded, or validation passed                                    |
-| `1`  | Usage/scan/render failure, stale or missing `--check` output, or hook refusal |
-| `2`  | Invalid config, unknown output format, or invalid manifest in `validate`      |
+| Code | Meaning                                                                                                         |
+| ---- | --------------------------------------------------------------------------------------------------------------- |
+| `0`  | Scan/check succeeded, validation passed, or a clean `validate --audit`                                          |
+| `1`  | Usage/scan/render failure, stale or missing `--check` output, `validate --audit` findings, or hook refusal      |
+| `2`  | Invalid config, unknown output format, or invalid manifest in `validate` (takes precedence over audit findings) |
 
 - **Stale or missing output**: run `repospectra scan . --strict` to regenerate
   the committed manifest files, review the diff, and commit them.

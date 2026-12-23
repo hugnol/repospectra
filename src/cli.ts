@@ -20,6 +20,7 @@ import {
 	installPreCommitHook,
 	uninstallPreCommitHook,
 } from "./hooks.ts";
+import { auditManifest } from "./manifest/audit.ts";
 import { buildManifest } from "./manifest/builder.ts";
 import type { Manifest } from "./manifest/schema.ts";
 import {
@@ -44,7 +45,7 @@ Usage:
   repospectra init [dir] [--stack <list>] [--force]
   repospectra hook install [dir] [--force]
   repospectra hook uninstall [dir]
-  repospectra validate <file>
+  repospectra validate <file> [--audit]
   repospectra --version
   repospectra --help
 
@@ -57,6 +58,10 @@ Commands:
 Global options:
   -h, --help            Show this help
   -v, --version         Show version
+
+Validate options:
+  --audit               Report suspected leaks (JSON paths + rule IDs only,
+                        never values); exit 1 on findings, 2 on invalid input
 
 Scan options:
   --config <file>       Config file (default: repospectra.config.json in scan root)
@@ -81,7 +86,8 @@ Hook options:
 
 Exit codes:
   0 success
-  1 fatal scan/render/usage error, stale --check, or init refusing to overwrite
+  1 fatal scan/render/usage error, stale --check, audit findings, or init
+    refusing to overwrite
   2 invalid config, unknown format, or invalid manifest`;
 
 class UsageError extends Error {
@@ -122,6 +128,7 @@ interface HookOptions {
 
 interface ValidateOptions {
 	file?: string;
+	audit: boolean;
 	help: boolean;
 }
 
@@ -374,7 +381,7 @@ function parseHookArgs(args: readonly string[]): HookOptions {
 }
 
 function parseValidateArgs(args: readonly string[]): ValidateOptions {
-	const options: ValidateOptions = { help: false };
+	const options: ValidateOptions = { audit: false, help: false };
 	const positionals: string[] = [];
 
 	for (let index = 0; index < args.length; index += 1) {
@@ -388,6 +395,10 @@ function parseValidateArgs(args: readonly string[]): ValidateOptions {
 		}
 		if (argument === "--help" || argument === "-h") {
 			options.help = true;
+			continue;
+		}
+		if (argument === "--audit") {
+			options.audit = true;
 			continue;
 		}
 		if (argument.startsWith("-")) {
@@ -860,6 +871,22 @@ async function runValidate(args: readonly string[]): Promise<number> {
 
 	try {
 		const manifest = validateManifest(raw);
+		if (options.audit) {
+			const findings = auditManifest(manifest);
+			if (findings.length > 0) {
+				process.stderr.write(
+					`repospectra: audit found ${findings.length} suspected leak(s) in ${file}:\n`,
+				);
+				for (const finding of findings) {
+					process.stderr.write(`  - ${finding.path}: ${finding.rule}\n`);
+				}
+				return 1;
+			}
+			process.stdout.write(
+				`repospectra: ${file} is a valid manifest (schemaVersion ${manifest.schemaVersion}) and the audit found no suspected leaks.\n`,
+			);
+			return 0;
+		}
 		process.stdout.write(
 			`repospectra: ${file} is a valid manifest (schemaVersion ${manifest.schemaVersion}).\n`,
 		);
