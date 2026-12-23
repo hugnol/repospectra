@@ -65,15 +65,13 @@ No schema change, no network, and no scanned-repo execution.
 
 - Signature-based only: novel or obfuscated secret formats are not detected.
 - No entropy heuristic and no free-text interpretation, by design.
-- Findings are capped at 200 per manifest; the cap is deterministic but the
-  CLI does not currently announce truncation.
+- Findings are capped at 200 per manifest; the CLI announces truncation on
+  stderr when the cap is reached.
 - The audit runs on the validated manifest object; it does not re-scan source
   files or audit manifests produced by older schema versions beyond what
   `validateManifest` accepts.
 
 ## Next phase needs
 
-- Consider a `--audit` truncation note and CI template usage once real-world
-  manifests are audited.
 - The `chunks` NDJSON renderer and structured `diagnosticsSummary` remain the
   next planned features.
