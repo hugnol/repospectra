@@ -20,7 +20,7 @@ import {
 	installPreCommitHook,
 	uninstallPreCommitHook,
 } from "./hooks.ts";
-import { auditManifest } from "./manifest/audit.ts";
+import { auditManifest, MAX_AUDIT_FINDINGS } from "./manifest/audit.ts";
 import { buildManifest } from "./manifest/builder.ts";
 import type { Manifest } from "./manifest/schema.ts";
 import {
@@ -874,8 +874,12 @@ async function runValidate(args: readonly string[]): Promise<number> {
 		if (options.audit) {
 			const findings = auditManifest(manifest);
 			if (findings.length > 0) {
+				const capped =
+					findings.length >= MAX_AUDIT_FINDINGS
+						? ` (capped at ${MAX_AUDIT_FINDINGS} findings; some may be omitted)`
+						: "";
 				process.stderr.write(
-					`repospectra: audit found ${findings.length} suspected leak(s) in ${file}:\n`,
+					`repospectra: audit found ${findings.length} suspected leak(s) in ${file}${capped}:\n`,
 				);
 				for (const finding of findings) {
 					process.stderr.write(`  - ${finding.path}: ${finding.rule}\n`);

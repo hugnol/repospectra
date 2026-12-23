@@ -130,7 +130,10 @@ export function auditString(value: string): AuditRule[] {
 		rules.push("home-path");
 	}
 	// Mask URL userinfo spans so `scheme://user:pass@host` is not also
-	// reported as an email address.
+	// reported as an email address. `String.replace` with a /g regex resets
+	// lastIndex, but reset explicitly so future refactors cannot inherit
+	// state from the matchAll above.
+	URL_CREDENTIALS.lastIndex = 0;
 	const emailSource = urlUserinfo
 		? value.replace(URL_CREDENTIALS, (_match, scheme: string) => `${scheme}//`)
 		: value;

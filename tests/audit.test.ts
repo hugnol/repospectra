@@ -64,6 +64,14 @@ describe("manifest audit", () => {
 			],
 			["sensitive-assignment", `password=${SENTINEL}`, "sensitive-assignment"],
 			["home-path", `/home/${SENTINEL}/repo`, "home-path"],
+			["windows-home-path", `C:\\Users\\${SENTINEL}\\repo`, "home-path"],
+			[
+				// Hosts with email-like domains must not double-report as email
+				// once the userinfo span is masked.
+				"url-userinfo-email-host",
+				`https://user:${SENTINEL}@db.example.com/path`,
+				"url-userinfo",
+			],
 			["email", `someone+${SENTINEL}@example.com`, "email"],
 		];
 		for (const [name, value, rule] of cases) {
@@ -145,6 +153,40 @@ describe("manifest audit", () => {
 		}
 		capped.components = many;
 		assert.equal(auditManifest(capped).length, 200);
+	});
+
+	it("announces truncation when findings reach the cap", async () => {
+		const root = await makeTempDir("repospectra-audit-cap-");
+		try {
+			const base = await fixtureManifest();
+			const component = base.components[0];
+			assert.ok(component);
+			const capped = structuredClone(base);
+			const many = [];
+			for (let index = 0; index < 250; index += 1) {
+				const clone = structuredClone(component);
+				const suffix = String(index).padStart(3, "0");
+				clone.id = `leaky-${suffix}`;
+				clone.path = `leaky-${suffix}`;
+				clone.scripts = { leak: `password=value-${suffix}` };
+				many.push(clone);
+			}
+			capped.components = many;
+			const cappedPath = path.join(root, "capped.json");
+			await writeFile(
+				root,
+				"capped.json",
+				`${JSON.stringify(capped, null, 2)}\n`,
+			);
+			const result = await runCli(["validate", cappedPath, "--audit"], {
+				cwd: root,
+			});
+			assert.equal(result.code, 1);
+			assert.match(result.stderr, /capped at 200 findings/);
+			assert.equal(result.stderr.includes("value-000"), false);
+		} finally {
+			await removeTempDir(root);
+		}
 	});
 
 	it("exits 0 for clean manifests and 1 for findings without printing values", async () => {
