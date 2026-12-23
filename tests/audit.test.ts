@@ -200,7 +200,8 @@ describe("manifest audit", () => {
 
 			const base = await fixtureManifest();
 			const invalidManifest = structuredClone(base);
-			(invalidManifest as unknown as { schemaVersion: number }).schemaVersion = 99;
+			(invalidManifest as unknown as { schemaVersion: number }).schemaVersion =
+				99;
 			const invalidPath = path.join(root, "invalid.json");
 			await writeFile(
 				root,
