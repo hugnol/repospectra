@@ -112,6 +112,11 @@ package managers, or build tools.
   behavior, `--format`/`--out`/`--check`/`--stdout`/`--timestamp`/`--strict`,
   limit overrides, default outputs, `init` no-overwrite/`--force`, and
   `validate` exits.
+- **Manifest audit:** `tests/audit.test.ts` covers every leak rule family,
+  clean-manifest and key-name/placeholder false-positive cases, deterministic
+  path/rule ordering and the findings cap, `--audit` exit codes (`0` clean,
+  `1` findings, `2` invalid input taking precedence), value-free output,
+  rejection of `--audit` on other commands, and repeat-audit determinism.
 - **Stacks and workflow integrations:** `tests/stacks.test.ts` covers
   comma-separated/repeated stack parsing, `all` exclusivity, unknown stack
   errors, `init --stack` config generation and overwrite behavior, CLI

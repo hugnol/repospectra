@@ -78,7 +78,7 @@ repospectra scan [dir] [options]
 repospectra init [dir] [--stack <list>] [--force]
 repospectra hook install [dir] [--force]
 repospectra hook uninstall [dir]
-repospectra validate <file>
+repospectra validate <file> [--audit]
 repospectra --version
 repospectra --help
 ```
@@ -135,7 +135,7 @@ hooks are never overwritten by `install` unless `--force` is passed, and
 ### `validate`
 
 ```bash
-repospectra validate <file>
+repospectra validate <file> [--audit]
 ```
 
 Parses and validates a manifest file with the strict v1 schema, referential
@@ -143,14 +143,22 @@ integrity checks (duplicate component ids, dangling graph edges), and absolute
 path checks. Valid input exits `0`; malformed/unreadable/invalid input prints
 issues to stderr and exits `2`.
 
+With `--audit`, the manifest is first validated normally, then scanned for
+suspected leaks using the same deterministic token patterns as the redactor
+(provider tokens, PEM private keys, URL credentials, sensitive assignments,
+home paths, and emails). Findings print JSON paths and rule IDs only — never
+the suspected value — and exit `1`; a clean audited manifest exits `0`. The
+audit is signature-based best effort, not a general secret scanner.
+
 ### Exit codes
 
-- `0` — success (including valid `validate`, fresh `--check`, `--help`,
-  `--version`).
+- `0` — success (including valid `validate`, clean `validate --audit`, fresh
+  `--check`, `--help`, `--version`).
 - `1` — usage errors, fatal scan/render/file-limit errors, stale or missing
-  `--check` outputs, `init` refusing to overwrite, or hook refusal.
+  `--check` outputs, `validate --audit` findings, `init` refusing to overwrite,
+  or hook refusal.
 - `2` — invalid config, unknown output format, or invalid/unreadable manifest in
-  `validate`.
+  `validate` (validation errors take precedence over audit findings).
 
 ## Workflow integrations
 

@@ -8,6 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `repospectra validate <file> --audit`: deterministic leak auditing of a
+  validated manifest using the redactor's shared token patterns (provider
+  tokens, PEM private keys, URL credentials, sensitive assignments, home
+  paths, emails). Findings report JSON paths and rule IDs only, never values;
+  exit `1` on findings, `0` when clean, and invalid input still exits `2`.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

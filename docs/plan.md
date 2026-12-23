@@ -771,6 +771,7 @@ node ~/Projects/repospectra/dist/cli.js scan .
 | 7 Hardening corpus | complete (2026-12-20) | hardening | `docs/handoffs/phase-7.md` |
 | 8 Release & integrations | complete (2026-12-20) | release | `docs/handoffs/phase-8.md` |
 | 9 Airflow support | complete (2026-12-22) | airflow | `docs/handoffs/phase-9.md` |
+| 10 Manifest audit | complete (2026-12-23) | audit | `docs/handoffs/phase-10.md` |
 
 Phase 9 dry-run note (2026-12-22): the implementation was additionally
 smoke-tested read-only against pinned public Airflow repositories under
