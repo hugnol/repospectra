@@ -1,4 +1,5 @@
 import type { Manifest } from "../manifest/schema.ts";
+import { chunksRenderer } from "./chunks.ts";
 import { jsonRenderer } from "./json.ts";
 import { markdownRenderer } from "./markdown.ts";
 
@@ -35,3 +36,4 @@ export function listFormats(): string[] {
 
 registerRenderer(jsonRenderer);
 registerRenderer(markdownRenderer);
+registerRenderer(chunksRenderer);

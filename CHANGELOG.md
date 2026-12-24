@@ -10,6 +10,11 @@ and this project adheres to
 
 ### Added
 
+- `chunks` NDJSON output format (`--format chunks`, default
+  `repospectra.ndjson`): a leading `system` record carrying repository facts and
+  `graph.edges`, plus one flattened, self-contained `component` record per line.
+  Each record repeats `type` and `schemaVersion`, key order matches the JSON
+  renderer, and output is byte-for-byte deterministic. `schemaVersion` stays `1`.
 - `repospectra validate <file> --audit`: deterministic leak auditing of a
   validated manifest using the redactor's shared token patterns (provider
   tokens, PEM private keys, URL credentials, sensitive assignments, home

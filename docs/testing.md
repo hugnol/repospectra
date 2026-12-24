@@ -105,7 +105,10 @@ package managers, or build tools.
   changing shared extraction behavior.
 - **Renderers and validation:** `tests/markdown.test.ts` (inline golden Markdown
   for `node-pnpm-monorepo`, top-dependency cap, script command hiding,
-  `generatedAt`, JSON determinism), `tests/validate.test.ts` (unknown keys,
+  `generatedAt`, JSON determinism), `tests/chunks.test.ts` (NDJSON record shape,
+  system-then-component ordering, per-record `type`/`schemaVersion`, determinism,
+  self-contained components, canonical key order, CLI `--format chunks`
+  `--stdout`/`--out`/`--check`/`--strict`), `tests/validate.test.ts` (unknown keys,
   duplicate ids, dangling edges, heuristic env confidence, docs paths, absolute
   path fields).
 - **CLI:** `tests/cli.test.ts` exercises help/version, `scan` stdout/file

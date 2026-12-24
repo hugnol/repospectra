@@ -20,7 +20,7 @@ scan root
   -> universal docs enrichment when config.detectors.docs is enabled
   -> ManifestBuilder (dedupe, sort, aggregate, validate schema)
   -> optional --strict filtering of low-confidence heuristic routes/env names
-  -> renderer registry (json, markdown)
+  -> renderer registry (json, markdown, chunks)
   -> files on disk, --stdout, or in-memory --check comparison
 ```
 
@@ -50,6 +50,7 @@ performed.
 | `src/render/index.ts`                               | `Renderer` contract and registry; registers JSON and Markdown.                                                                                                                                                                                                                                                                                                               |
 | `src/render/json.ts`                                | Canonical JSON renderer (stable key order, 2-space indent, trailing newline).                                                                                                                                                                                                                                                                                                |
 | `src/render/markdown.ts`                            | Concise deterministic Markdown renderer (top runtime deps only, script names only, capped docs display).                                                                                                                                                                                                                                                                     |
+| `src/render/chunks.ts`                              | Deterministic NDJSON renderer: a leading `system` record plus one flattened, self-contained `component` record per line, reusing the JSON renderer's canonical key order.                                                                                                                                                                                                    |
 | `src/util/`                                         | `deny.ts` (deny list + env key sources), `redact.ts` (bounded redactor + sensitive name classification), `glob.ts` (glob compile/match, include/ignore validation and evaluation), `limits.ts` (default limits), `paths.ts` (POSIX paths, absolute checks, inside-root resolution), `yaml.ts` (YAML key flattening), `route-prefix.ts` (shared router mount prefix joining). |
 
 Shared boundaries: `src/manifest/` owns schema and assembly; `src/detect/` owns
@@ -176,7 +177,7 @@ chooses manifest array order and dedupe rules:
 
 `Renderer` is `{ format: string; extension: string; render(manifest): string }`.
 Renderers are registered in `src/render/index.ts`; `listFormats()` returns
-sorted registered formats (`json`, `markdown`). Renderers never scan and consume
+sorted registered formats (`chunks`, `json`, `markdown`). Renderers never scan and consume
 the validated manifest as-is.
 
 - **JSON** (`json.ts`): canonical key ordering for known manifest objects (schema
@@ -191,6 +192,13 @@ the validated manifest as-is.
   a count. Script command values are never rendered (names only). Docs paths are
   capped at 10 with a remainder note. Routes, env, table, and Airflow DAG/asset
   lists are uncapped.
+- **Chunks** (`chunks.ts`): newline-delimited JSON for streaming/RAG consumers.
+  Line 1 is a `system` record carrying `repository`, `system`, and `graph.edges`;
+  each following line is one flattened, self-contained `component` record. Every
+  record repeats `type` and `schemaVersion` so lines can be processed or filtered
+  independently, and key ordering matches the JSON renderer via the shared
+  `sortValue`. Components keep the builder's sorted order, so output is
+  byte-for-byte deterministic.
 - Effective output resolution lives in `src/cli.ts`: without `--format`, config
   `output.files` are used in config order; with `--format`, requested formats
   keep request order, using the configured path for that format (under

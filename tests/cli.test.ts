@@ -237,7 +237,7 @@ describe("scan", () => {
 			assert.equal(result.code, 2);
 			assert.equal(result.stdout, "");
 			assert.match(result.stderr, /Unknown output format "yaml"/);
-			assert.match(result.stderr, /json, markdown/);
+			assert.match(result.stderr, /chunks, json, markdown/);
 		} finally {
 			await removeTempDir(root);
 		}

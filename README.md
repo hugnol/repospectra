@@ -12,7 +12,7 @@ You get two outputs: `repospectra.json` for tools and `repospectra.md` for human
 
 - **Understanding an unfamiliar repository:** see how a codebase is put together without manually tracing dozens of manifests, build files, and config files.
 - **Onboarding and architecture docs:** commit `repospectra.md` as a readable map and keep `repospectra.json` as the machine-readable source of truth.
-- **AI, search, and RAG pipelines:** feed a bounded, source-linked manifest into an indexer, MCP server, or Q&A system instead of dumping raw repository files; every fact carries provenance where applicable.
+- **AI, search, and RAG pipelines:** feed a bounded, source-linked manifest into an indexer, MCP server, or Q&A system instead of dumping raw repository files; the `chunks` NDJSON format emits one self-contained record per component for streaming ingestion. Every fact carries provenance where applicable.
 - **Keeping docs honest:** run `repospectra scan . --check --strict` in pre-commit or CI so the build fails when the code changes and the committed map is stale.
 - **Polyglot and legacy repositories:** normalize Node/TypeScript, Java/Kotlin, Python, Go, Rust, and Helm facts into one manifest, including old layouts, multi-module builds, and workspace monorepos.
 - **Understanding Airflow orchestration:** map classic and TaskFlow DAG schedules, tasks, dependencies, produced/consumed assets, plugins, and connection IDs without running DAG code.
@@ -92,7 +92,7 @@ present, and writes JSON and Markdown outputs (`repospectra.json`,
 | Option                 | Behavior                                                                                                                                                                                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--config <file>`      | Use an explicit config file, resolved relative to the current working directory. Must exist.                                                                                                                                                                |
-| `--format <list>`      | Comma-separated formats (`json`, `markdown`), in output order. Repeatable; duplicates are removed keeping first occurrence. Uses the configured path for that format when present, otherwise `repospectra<extension>` under `output.dir`.                   |
+| `--format <list>`      | Comma-separated formats (`json`, `markdown`, `chunks`), in output order. Repeatable; duplicates are removed keeping first occurrence. Uses the configured path for that format when present, otherwise `repospectra<extension>` under `output.dir`.         |
 | `--stack <list>`       | Ecosystem stacks for this run: `all` (default), `node`, `java`, `python`, `go`, `rust`. Comma-separated or repeatable; overrides ecosystem detector flags; Airflow follows `python`. Shared `routes`/`database`/`config`/`docs` flags remain config-driven. |
 | `--out <path>`         | Write one selected format to a single path relative to the scan root. Requires exactly one effective output (pair with `--format <one>` under the two-output default).                                                                                      |
 | `--stdout`             | Print rendered output to stdout and skip all file writes. Multiple formats concatenate in effective order with no separator. Cannot be combined with `--out` or `--check`.                                                                                  |
@@ -105,6 +105,18 @@ present, and writes JSON and Markdown outputs (`repospectra.json`,
 Missing/invalid option values are usage errors (exit `1`). Unknown formats are
 config errors (exit `2`). Diagnostics and warnings go to stderr only; `--stdout`
 writes rendered output to stdout.
+
+### Output formats
+
+- **`json`** (`repospectra.json`) — the full manifest with canonical key order.
+- **`markdown`** (`repospectra.md`) — a concise, human-readable map.
+- **`chunks`** (`repospectra.ndjson`) — newline-delimited JSON for streaming and
+  RAG ingestion: line 1 is a self-describing `system` record (repository facts
+  and `graph.edges`), and every following line is one flattened, self-contained
+  `component` record. Each record repeats `type` and `schemaVersion` so lines can
+  be processed or filtered independently. Output is byte-for-byte deterministic
+  and reuses the same redacted, validated manifest fields, so it adds no new
+  leak surface.
 
 ### `init`
 
@@ -291,7 +303,7 @@ reference, identity precedence, detector flags, glob syntax, and CLI overrides.
   behavior.
 - No runtime third-party plugins; detectors and renderers are in-repo
   registries only.
-- Renderers are JSON and Markdown only (`chunks` NDJSON is future work).
+- Renderers are JSON, Markdown, and chunks NDJSON.
 - No content hash (`manifestId`) in v1.
 
 ## Limitations

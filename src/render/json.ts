@@ -146,7 +146,11 @@ function objectOrderFor(key: string | null): readonly string[] | null {
 	return OBJECT_ORDERS[key] ?? null;
 }
 
-function sortValue(value: unknown, key: string | null): unknown {
+/**
+ * Recursively reorder a value's keys into the canonical order above. Shared
+ * with the chunks renderer so both formats emit identical key ordering.
+ */
+export function sortValue(value: unknown, key: string | null): unknown {
 	if (Array.isArray(value)) {
 		const itemKey = itemKeyFor(key);
 		return value.map((item) => sortValue(item, itemKey));

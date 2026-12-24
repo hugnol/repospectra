@@ -368,7 +368,10 @@ interface Renderer {
     table count, and **top dependencies only**;
   - full dependency lists stay in JSON;
   - stable headings and anchors.
-- **Future** — `chunks` NDJSON renderer (one record per component) for RAG. Not v1.
+- **Chunks** — NDJSON for streaming/RAG: a leading `system` record (repository
+  facts + `graph.edges`) plus one flattened, self-contained `component` record per
+  line; each record repeats `type` and `schemaVersion`, and key order matches the
+  JSON renderer.
 
 ---
 
@@ -772,6 +775,7 @@ node ~/Projects/repospectra/dist/cli.js scan .
 | 8 Release & integrations | complete (2026-12-20) | release | `docs/handoffs/phase-8.md` |
 | 9 Airflow support | complete (2026-12-22) | airflow | `docs/handoffs/phase-9.md` |
 | 10 Manifest audit | complete (2026-12-23) | audit | `docs/handoffs/phase-10.md` |
+| 11 Chunks renderer | complete (2026-12-24) | chunks | `docs/handoffs/phase-11.md` |
 
 Phase 9 dry-run note (2026-12-22): the implementation was additionally
 smoke-tested read-only against pinned public Airflow repositories under
@@ -782,7 +786,6 @@ smoke-tested read-only against pinned public Airflow repositories under
 
 ## 18. Future work (not v1)
 
-- `chunks` NDJSON renderer for RAG.
 - Resolved versions from `poetry.lock`, `uv.lock`, `Cargo.lock`, Maven BOM resolution.
 - Liquibase changelogs.
 - Docker/Compose/CI/IaC harvesting beyond Helm chart values/env names.
